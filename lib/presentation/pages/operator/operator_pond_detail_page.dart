@@ -37,7 +37,7 @@ class _State extends State<OperatorPondDetailPage> {
       final pond = await getPond(widget.pondId);
       final results = await Future.wait([
         getTelemetryStatus(widget.pondId),
-        getTelemetryHistorical(widget.pondId),
+        getTelemetryHistorical(widget.pondId, timeFilter: 'DAILY'),
         getEquipment(),
         getThresholds(pond.species),
       ]);
@@ -141,10 +141,19 @@ class _State extends State<OperatorPondDetailPage> {
                         _MetricCard(
                           label: 'TURBIDEZ',
                           reading: _get('TURB'),
-                          unit: '%',
+                          unit: 'NTU',
                           bars: _bars('TURB'),
                           okMin: _threshold?.minTurbidity ?? 0,
                           okMax: _threshold?.maxTurbidity ?? 5,
+                        ),
+                        const SizedBox(height: 12),
+                        _MetricCard(
+                          label: 'PH',
+                          reading: _get('PH'),
+                          unit: '',
+                          bars: _bars('PH'),
+                          okMin: _threshold?.minPh ?? 6.5,
+                          okMax: _threshold?.maxPh ?? 8.0,
                         ),
                         const SizedBox(height: 12),
                         _MetricCard(

@@ -134,6 +134,7 @@ class _ThresholdForm extends StatefulWidget {
 class _ThresholdFormState extends State<_ThresholdForm> {
   late _RangeController _temp;
   late _RangeController _turb;
+  late _RangeController _ph;
 
   @override
   void initState() {
@@ -154,11 +155,13 @@ class _ThresholdFormState extends State<_ThresholdForm> {
     final t = widget.threshold;
     _temp = _RangeController(min: t?.minTemperature ?? 10, max: t?.maxTemperature ?? 20);
     _turb = _RangeController(min: t?.minTurbidity ?? 0, max: t?.maxTurbidity ?? 50);
+    _ph = _RangeController(min: t?.minPh ?? 6.5, max: t?.maxPh ?? 8.0);
   }
 
   void _disposeControllers() {
     _temp.dispose();
     _turb.dispose();
+    _ph.dispose();
   }
 
   @override
@@ -167,22 +170,7 @@ class _ThresholdFormState extends State<_ThresholdForm> {
     super.dispose();
   }
 
-  bool get _isValid => _temp.isValid && _turb.isValid;
-
-  double get _calculatedIca {
-    final maxTemp = _temp.maxVal;
-    final minTemp = _temp.minVal;
-    final maxDev = (maxTemp - 25.0).abs();
-    final minDev = (minTemp - 25.0).abs();
-    final tempDev = maxDev > minDev ? maxDev : minDev;
-
-    final tempScore = (100.0 - tempDev * 10.0).clamp(0.0, 100.0);
-    // Turbidity voltage limit always scores 100.0 directly on the edge.
-    final turbScore = 100.0;
-
-    final ica = (tempScore * 0.40) + (turbScore * 0.60);
-    return ica.clamp(0.0, 100.0);
-  }
+  bool get _isValid => _temp.isValid && _turb.isValid && _ph.isValid;
 
   void _submit() {
     if (!_isValid) return;
@@ -193,6 +181,9 @@ class _ThresholdFormState extends State<_ThresholdForm> {
       maxTemperature: _temp.maxVal,
       minTurbidity: _turb.minVal,
       maxTurbidity: _turb.maxVal,
+      minPh: _ph.minVal,
+      maxPh: _ph.maxVal,
+      ica: widget.threshold?.ica,
     );
     widget.onSave(updated);
   }
@@ -214,9 +205,19 @@ class _ThresholdFormState extends State<_ThresholdForm> {
         Expanded(child: _ParamCard(
           icon: Icons.water_drop_outlined,
           label: 'Turbidez',
-          unit: '%',
+          unit: 'NTU',
           color: const Color(0xFF0EA5E9),
           controller: _turb,
+          readOnly: widget.readOnly,
+          onChanged: () => setState(() {}),
+        )),
+        const SizedBox(width: 16),
+        Expanded(child: _ParamCard(
+          icon: Icons.science_outlined,
+          label: 'pH',
+          unit: 'unidades de pH',
+          color: const Color(0xFF8B5CF6),
+          controller: _ph,
           readOnly: widget.readOnly,
           onChanged: () => setState(() {}),
         )),
@@ -229,10 +230,10 @@ class _ThresholdFormState extends State<_ThresholdForm> {
           const Icon(Icons.analytics_outlined, color: Color(0xFF10B981)),
           const SizedBox(width: 12),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Rango de ICA Aceptable (Estimado)', style: TextStyle(fontSize: 12, color: kTextSecondary)),
-            Text('${_calculatedIca.toStringAsFixed(1)} - 100.0 pts', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF10B981))),
+            const Text('Rango de ICA aceptable', style: TextStyle(fontSize: 12, color: kTextSecondary)),
+            Text('${(widget.threshold?.ica ?? 40.0).toStringAsFixed(1)} - 100.0 pts', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF10B981))),
             const SizedBox(height: 4),
-            const Text('Si sale de los límites, el puntaje bajará gradualmente.', style: TextStyle(fontSize: 11, color: kTextSecondary)),
+            const Text('El índice se calcula en el nodo de la granja.', style: TextStyle(fontSize: 11, color: kTextSecondary)),
           ]),
         ]),
       ),

@@ -37,9 +37,13 @@ Future<List<SensorReading>> getTelemetryStatus(int pondId) async {
   } catch (_) { return []; }
 }
 
-Future<List<HistoricalReading>> getTelemetryHistorical(int pondId) async {
+/// [timeFilter] is DAILY (hourly points), WEEKLY, MONTHLY (daily points) or YEARLY (monthly points).
+Future<List<HistoricalReading>> getTelemetryHistorical(int pondId, {String timeFilter = 'WEEKLY'}) async {
   try {
-    final res = await httpClient.get(ApiEndpoints.telemetryHistorical(pondId));
+    final res = await httpClient.get(
+      ApiEndpoints.telemetryHistorical(pondId),
+      queryParameters: {'timeFilter': timeFilter},
+    );
     final list = res.data as List? ?? [];
     return list.map((e) => HistoricalReading.fromJson(e as Map<String, dynamic>)).toList();
   } catch (_) { return []; }
