@@ -31,33 +31,11 @@ Future<Farm?> getOwnedFarm(int userId) async {
   return null;
 }
 
-Future<Farm?> getUserFarm(int userId) async {
+/// Farm of the signed-in user, available to both administrators and operators.
+Future<Farm?> getUserFarm() async {
   try {
-    final res = await httpClient.get(ApiEndpoints.farmsBase);
-    final list = res.data as List? ?? [];
-    if (list.isEmpty) return null;
-    final farms = list
-        .map((e) => Farm.fromJson(e as Map<String, dynamic>))
-        .toList();
-
-    // Check ownership first (ADMIN)
-    final owned = farms.cast<Farm?>().firstWhere(
-      (f) => f!.ownerId == userId,
-      orElse: () => null,
-    );
-    if (owned != null) return owned;
-
-    // For OPERATOR: find farm they're assigned to
-    for (final farm in farms) {
-      try {
-        final usersRes = await httpClient.get(
-          ApiEndpoints.usersByFarm(farm.id),
-        );
-        final users = usersRes.data as List? ?? [];
-        if (users.any((u) => (u['id'] as num?)?.toInt() == userId)) return farm;
-      } catch (_) {}
-    }
-    return null;
+    final res = await httpClient.get(ApiEndpoints.ownFarm);
+    return Farm.fromJson(res.data as Map<String, dynamic>);
   } catch (_) {
     return null;
   }

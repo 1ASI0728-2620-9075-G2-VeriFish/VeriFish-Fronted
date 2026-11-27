@@ -30,7 +30,7 @@ class _State extends State<OperatorProfilePage> {
     setState(() => _loading = true);
     try {
       final results = await Future.wait([
-        getUserFarm(userId),
+        getUserFarm(),
         getNotifications(userId),
       ]);
       if (mounted) {
