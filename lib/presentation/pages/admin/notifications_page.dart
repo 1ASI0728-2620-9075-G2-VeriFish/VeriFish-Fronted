@@ -73,7 +73,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
   IconData _icon(String type) {
     final t = type.toUpperCase();
     if (t.contains('TEMP')) return Icons.thermostat_outlined;
-    if (t.contains('PH')) return Icons.science_outlined;
+    if (t == 'PH') return Icons.science_outlined;
+    if (t.contains('TURB')) return Icons.water_drop_outlined;
     if (t.contains('HARDWARE') || t.contains('MAINT')) {
       return Icons.build_outlined;
     }
@@ -184,7 +185,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                           ),
                                         ),
                                         child: Icon(
-                                          _icon(n.type),
+                                          _icon(n.triggerSensorType ?? n.type),
                                           color: color,
                                           size: 20,
                                         ),
@@ -196,7 +197,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              n.type,
+                                              n.title,
                                               style: const TextStyle(
                                                 fontSize: 14,
                                                 fontWeight: FontWeight.w600,

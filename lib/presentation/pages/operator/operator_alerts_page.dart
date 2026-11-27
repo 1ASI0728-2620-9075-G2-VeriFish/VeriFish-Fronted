@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../../config/theme.dart';
 import '../../../infrastructure/auth_provider.dart';
 import '../../../infrastructure/notification_service.dart';
+import '../../../infrastructure/pond_service.dart';
 import '../../../domain/notification.dart';
 import '../../widgets/operator_layout.dart';
 
@@ -14,6 +15,7 @@ class OperatorAlertsPage extends StatefulWidget {
 
 class _State extends State<OperatorAlertsPage> {
   List<AppNotification> _notifications = [];
+  Map<int, String> _pondNames = {};
   bool _loading = true;
 
   @override
@@ -25,12 +27,21 @@ class _State extends State<OperatorAlertsPage> {
   Future<void> _load() async {
     final userId = context.read<AuthProvider>().user?.id ?? 0;
     setState(() => _loading = true);
+    _loadPondNames(userId);
     try {
       final notifs = await getNotifications(userId);
       if (mounted) setState(() { _notifications = notifs; _loading = false; });
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  /// Names are only a label, so alerts are still shown if this request fails.
+  Future<void> _loadPondNames(int userId) async {
+    try {
+      final ponds = await getPondsByOperator(userId);
+      if (mounted) setState(() => _pondNames = {for (final p in ponds) p.id: p.name});
+    } catch (_) {}
   }
 
   Future<void> _markAllRead() async {
@@ -115,7 +126,7 @@ class _State extends State<OperatorAlertsPage> {
                                   ],
                                 ),
                                 const SizedBox(height: 12),
-                                ...todayNotifs.map((n) => _AlertCard(notif: n)),
+                                ...todayNotifs.map((n) => _AlertCard(notif: n, pondName: _pondNames[n.pondId])),
                               ],
                               if (yesterdayNotifs.isNotEmpty) ...[
                                 const SizedBox(height: 8),
@@ -126,7 +137,7 @@ class _State extends State<OperatorAlertsPage> {
                                         color: kTextSecondary,
                                         letterSpacing: 1)),
                                 const SizedBox(height: 12),
-                                ...yesterdayNotifs.map((n) => _AlertCard(notif: n)),
+                                ...yesterdayNotifs.map((n) => _AlertCard(notif: n, pondName: _pondNames[n.pondId])),
                               ],
                               if (olderNotifs.isNotEmpty) ...[
                                 const SizedBox(height: 8),
@@ -137,7 +148,7 @@ class _State extends State<OperatorAlertsPage> {
                                         color: kTextSecondary,
                                         letterSpacing: 1)),
                                 const SizedBox(height: 12),
-                                ...olderNotifs.map((n) => _AlertCard(notif: n)),
+                                ...olderNotifs.map((n) => _AlertCard(notif: n, pondName: _pondNames[n.pondId])),
                               ],
                             ],
                           ),
@@ -151,31 +162,38 @@ class _State extends State<OperatorAlertsPage> {
 
 class _AlertCard extends StatelessWidget {
   final AppNotification notif;
-  const _AlertCard({required this.notif});
+  final String? pondName;
+  const _AlertCard({required this.notif, this.pondName});
+
+  IconData get _icon => switch (notif.triggerSensorType) {
+    'TEMPERATURE' => Icons.thermostat_outlined,
+    'TURBIDITY' => Icons.water_drop_outlined,
+    'PH' => Icons.science_outlined,
+    _ => Icons.warning_rounded,
+  };
 
   _AlertStyle get _style {
-    final t = notif.type.toUpperCase();
-    if (t.contains('TURB')) {
+    if (notif.isCritical) {
       return _AlertStyle(
         barColor: kError,
         bgColor: const Color(0xFFFEF2F2),
         iconBg: const Color(0xFFFEE2E2),
-        icon: Icons.warning_rounded,
+        icon: _icon,
         iconColor: kError,
-        title: 'Turbidez Crítica',
+        title: notif.title,
         priority: 'Prioridad Alta',
         priorityColor: kError,
         priorityBg: const Color(0xFFFEE2E2),
       );
     }
-    if (t.contains('TEMP')) {
+    if (notif.type.toUpperCase() == 'WARNING') {
       return _AlertStyle(
         barColor: kWarning,
         bgColor: const Color(0xFFFFFBEB),
         iconBg: const Color(0xFFFEF3C7),
-        icon: Icons.thermostat_outlined,
+        icon: _icon,
         iconColor: kWarning,
-        title: 'Temperatura Elevada',
+        title: notif.title,
         priority: 'Advertencia',
         priorityColor: kWarning,
         priorityBg: const Color(0xFFFEF3C7),
@@ -188,18 +206,11 @@ class _AlertCard extends StatelessWidget {
       iconBg: kBackground,
       icon: Icons.check_circle_outline,
       iconColor: kTextSecondary,
-      title: _alertTitle,
+      title: notif.title,
       priority: null,
       priorityColor: null,
       priorityBg: null,
     );
-  }
-
-  String get _alertTitle {
-    final t = notif.type.toUpperCase();
-    if (t.contains('MAINT')) return 'Mantenimiento Completado';
-    if (t.contains('SENSOR')) return 'Sensor Desconectado';
-    return notif.type;
   }
 
   String get _formattedTime {
@@ -272,7 +283,7 @@ class _AlertCard extends StatelessWidget {
                           color: kNavy,
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: Text(notif.pondName ?? (notif.pondId != null ? 'Estanque #${notif.pondId}' : 'Estanque'),
+                        child: Text(pondName ?? (notif.pondId != null ? 'Estanque #${notif.pondId}' : 'Estanque'),
                             style: const TextStyle(fontSize: 11, color: Colors.white,
                                 fontWeight: FontWeight.w600)),
                       ),

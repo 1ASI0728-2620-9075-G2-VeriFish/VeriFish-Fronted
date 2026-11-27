@@ -1,24 +1,24 @@
+import 'server_time.dart';
+
 class AppNotification {
   final int id;
   final String type;
   final String message;
   final String createdAt;
-  final double? triggerTemperature;
-  final double? triggerPh;
+  final double? triggerValue;
+  final String? triggerSensorType;
   final int? pondId;
-  final String? pondName;
 
-  const AppNotification({required this.id, required this.type, required this.message, required this.createdAt, this.triggerTemperature, this.triggerPh, this.pondId, this.pondName});
+  const AppNotification({required this.id, required this.type, required this.message, required this.createdAt, this.triggerValue, this.triggerSensorType, this.pondId});
 
   factory AppNotification.fromJson(Map<String, dynamic> j) => AppNotification(
     id: j['id'] as int,
     type: j['type']?.toString() ?? '',
     message: j['message']?.toString() ?? '',
-    createdAt: j['createdAt']?.toString() ?? '',
-    triggerTemperature: (j['triggerTemperature'] as num?)?.toDouble(),
-    triggerPh: (j['triggerPh'] as num?)?.toDouble(),
+    createdAt: asUtcTimestamp(j['createdAt']?.toString() ?? ''),
+    triggerValue: (j['triggerValue'] as num?)?.toDouble(),
+    triggerSensorType: j['triggerSensorType']?.toString(),
     pondId: (j['pondId'] as num?)?.toInt(),
-    pondName: j['pondName']?.toString(),
   );
 
   String get relativeTime {
@@ -31,5 +31,24 @@ class AppNotification {
     } catch (_) { return ''; }
   }
 
-  bool get isCritical => triggerTemperature != null || triggerPh != null;
+  bool get isCritical => type.toUpperCase() == 'CRITICAL';
+
+  /// Name of the parameter that triggered the alert, when the alert has one.
+  String? get sensorLabel => switch (triggerSensorType) {
+    'TEMPERATURE' => 'Temperatura',
+    'TURBIDITY' => 'Turbidez',
+    'PH' => 'pH',
+    'ICA' => 'ICA',
+    _ => null,
+  };
+
+  String get title {
+    final severity = switch (type.toUpperCase()) {
+      'CRITICAL' => 'Alerta crítica',
+      'WARNING' => 'Advertencia',
+      _ => type,
+    };
+    final sensor = sensorLabel;
+    return sensor == null ? severity : '$severity: $sensor';
+  }
 }
