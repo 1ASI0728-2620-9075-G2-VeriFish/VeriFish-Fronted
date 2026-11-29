@@ -49,7 +49,10 @@ class _PondsAverageStatsState extends State<PondsAverageStats> {
       final Map<String, List<double>> groupedStats = {};
 
       for (var readings in results) {
+        // The status is ordered from newest to oldest: keep the latest value of each sensor.
+        final seen = <String>{};
         for (var reading in readings) {
+          if (!seen.add(reading.sensorType)) continue;
           if (!groupedStats.containsKey(reading.sensorType)) {
             groupedStats[reading.sensorType] = [];
           }

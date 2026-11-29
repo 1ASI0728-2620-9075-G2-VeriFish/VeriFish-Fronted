@@ -122,11 +122,11 @@ class RecentAlerts extends StatelessWidget {
             )
           else
             ...notifications.map((n) {
-              final isTemp = n.type.toUpperCase().contains('TEMP');
+              final isTemp = n.triggerSensorType == 'TEMPERATURE';
               final color = n.isCritical ? kError : kWarning;
               final icon = isTemp
                   ? Icons.thermostat_outlined
-                  : n.type.toUpperCase().contains('PH')
+                  : n.triggerSensorType == 'PH'
                   ? Icons.science_outlined
                   : Icons.warning_amber_outlined;
               return Padding(
@@ -147,7 +147,7 @@ class RecentAlerts extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            n.type,
+                            n.title,
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,

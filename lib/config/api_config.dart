@@ -8,6 +8,7 @@ class ApiEndpoints {
   static const usersBase = '/v1/users';
   static const usersByUsername = '/v1/users/by-username';
   static const farmsBase = '/v1/farms';
+  static const ownFarm = '/v1/farms/me';
   static const pondsBase = '/v1/ponds';
   static const equipmentBase = '/v1/equipment';
   static const plansBase = '/v1/plans';

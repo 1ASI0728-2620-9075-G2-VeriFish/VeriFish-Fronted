@@ -171,9 +171,17 @@ class _PondDetailPageState extends State<PondDetailPage> {
                         Expanded(child: _TelemetryCard(
                           label: 'TURBIDEZ',
                           reading: _reading('TURBIDITY'),
-                          unit: '%',
+                          unit: ' NTU',
                           okMin: _threshold?.minTurbidity ?? 0,
                           okMax: _threshold?.maxTurbidity ?? 5,
+                        )),
+                        const SizedBox(width: 12),
+                        Expanded(child: _TelemetryCard(
+                          label: 'PH',
+                          reading: _reading('PH'),
+                          unit: '',
+                          okMin: _threshold?.minPh ?? 6.5,
+                          okMax: _threshold?.maxPh ?? 8.0,
                         )),
                       ]),
                       const SizedBox(height: 24),
@@ -232,10 +240,12 @@ class _TelemetryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final value = reading?.value ?? 0;
-    final isOk = value >= okMin && value <= okMax;
-    final statusLabel = label.contains('TEMP') ? (isOk ? 'ÓPTIMO' : 'ALERTA') : (isOk ? 'SALUDABLE' : 'ALERTA');
-    final color = isOk ? kPrimary : kError;
+    final value = reading?.value;
+    final isOk = value != null && value >= okMin && value <= okMax;
+    final statusLabel = value == null
+        ? 'SIN DATOS'
+        : label.contains('TEMP') ? (isOk ? 'ÓPTIMO' : 'ALERTA') : (isOk ? 'SALUDABLE' : 'ALERTA');
+    final color = value == null ? kTextSecondary : (isOk ? kPrimary : kError);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -243,7 +253,7 @@ class _TelemetryCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: kTextSecondary, letterSpacing: 0.5)),
         const SizedBox(height: 8),
-        Text('${value.toStringAsFixed(2)}$unit', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: color)),
+        Text(value == null ? '--' : '${value.toStringAsFixed(2)}$unit', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: color)),
         const SizedBox(height: 4),
         Text(statusLabel, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color)),
         const SizedBox(height: 8),

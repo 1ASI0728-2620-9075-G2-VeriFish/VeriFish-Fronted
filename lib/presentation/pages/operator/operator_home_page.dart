@@ -34,7 +34,7 @@ class _OperatorHomePageState extends State<OperatorHomePage> {
     setState(() => _loading = true);
     try {
       final results = await Future.wait([
-        getUserFarm(userId),
+        getUserFarm(),
         getPondsByOperator(userId),
       ]);
       final farm = results[0] as Farm?;

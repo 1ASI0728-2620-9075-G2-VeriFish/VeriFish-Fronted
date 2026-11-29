@@ -51,7 +51,7 @@ class _State extends State<OperatorHistoryPage> with SingleTickerProviderStateMi
       final pond = await getPond(widget.pondId);
       final results = await Future.wait([
         getTelemetryStatus(widget.pondId),
-        getTelemetryHistorical(widget.pondId),
+        getTelemetryHistorical(widget.pondId, timeFilter: _timeFilter),
         getThresholds(pond.species),
       ]);
       if (mounted) {
@@ -66,6 +66,17 @@ class _State extends State<OperatorHistoryPage> with SingleTickerProviderStateMi
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  String get _timeFilter => switch (_filterIndex) {
+    0 => 'DAILY',
+    1 => 'WEEKLY',
+    _ => 'MONTHLY',
+  };
+
+  Future<void> _loadHistorical() async {
+    final historical = await getTelemetryHistorical(widget.pondId, timeFilter: _timeFilter);
+    if (mounted) setState(() => _allHistorical = historical);
   }
 
   DateTime get _cutoff {
@@ -116,8 +127,8 @@ class _State extends State<OperatorHistoryPage> with SingleTickerProviderStateMi
           .reversed
           .toList();
     }
-    if (vals.length > 12) {
-      return vals.sublist(vals.length - 12);
+    if (vals.length > 15) {
+      return vals.sublist(vals.length - 15);
     }
     return vals;
   }
@@ -146,11 +157,13 @@ class _State extends State<OperatorHistoryPage> with SingleTickerProviderStateMi
           _page = 1;
         });
         _animController.forward(from: 0);
+        await _loadHistorical();
       }
       return;
     }
     setState(() { _filterIndex = i; _page = 1; });
     _animController.forward(from: 0);
+    await _loadHistorical();
   }
 
   bool _isAlert(SensorReading r) {
@@ -161,8 +174,14 @@ class _State extends State<OperatorHistoryPage> with SingleTickerProviderStateMi
       return r.value < min || r.value > max;
     }
     if (t.contains('TURB')) {
+      final min = _threshold?.minTurbidity ?? 0.0;
       final max = _threshold?.maxTurbidity ?? 5.0;
-      return r.value > max;
+      return r.value < min || r.value > max;
+    }
+    if (t == 'PH') {
+      final min = _threshold?.minPh ?? 6.5;
+      final max = _threshold?.maxPh ?? 8.0;
+      return r.value < min || r.value > max;
     }
     if (t.contains('ICA')) {
       final min = _threshold?.ica ?? 40.0;
@@ -224,6 +243,13 @@ class _State extends State<OperatorHistoryPage> with SingleTickerProviderStateMi
                               values: _getChartValues('TEMP'),
                               okMax: _threshold?.maxTemperature ?? 30.0,
                               okMin: _threshold?.minTemperature ?? 20.0,
+                            ),
+                            const SizedBox(height: 16),
+                            _BarChartCard(
+                              title: 'TENDENCIA DE PH',
+                              values: _getChartValues('PH'),
+                              okMax: _threshold?.maxPh ?? 8.0,
+                              okMin: _threshold?.minPh ?? 6.5,
                             ),
                             const SizedBox(height: 16),
                             _BarChartCard(
@@ -461,11 +487,12 @@ class _ReadingCard extends StatelessWidget {
     }
   }
 
-  String get _sensorLabel {
-    final t = reading.sensorType.toUpperCase();
-    if (t.contains('TEMP')) return 'SN-4920-Y';
-    return 'SN-4920-Y';
-  }
+  String get _sensorLabel => switch (reading.sensorType.toUpperCase()) {
+    'TEMPERATURE' => 'Temperatura',
+    'TURBIDITY' => 'Turbidez',
+    'PH' => 'pH',
+    _ => reading.sensorType,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -480,7 +507,7 @@ class _ReadingCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Sensor: $_sensorLabel',
+            Text('Parámetro: $_sensorLabel',
                 style: const TextStyle(fontSize: 12, color: kTextSecondary)),
             Text(_formattedTime,
                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: kNavy)),
@@ -511,9 +538,17 @@ class _ReadingCard extends StatelessWidget {
           _ValueTile(
             icon: Icons.water_outlined,
             value: reading.sensorType.toUpperCase().contains('TURB')
-                ? '${reading.value.toStringAsFixed(2)} %' : '--',
+                ? '${reading.value.toStringAsFixed(2)} NTU' : '--',
             label: 'TURBIDEZ',
             alert: isAlert && reading.sensorType.toUpperCase().contains('TURB'),
+          ),
+
+          _ValueTile(
+            icon: Icons.science_outlined,
+            value: reading.sensorType.toUpperCase() == 'PH'
+                ? reading.value.toStringAsFixed(2) : '--',
+            label: 'PH',
+            alert: isAlert && reading.sensorType.toUpperCase() == 'PH',
           ),
 
           _ValueTile(

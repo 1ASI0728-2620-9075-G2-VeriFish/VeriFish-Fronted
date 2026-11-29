@@ -1,3 +1,5 @@
+import 'server_time.dart';
+
 class Pond {
   final int id;
   final int farmId;
@@ -34,7 +36,7 @@ class SensorReading {
       sensorType: j['sensorType']?.toString() ?? '',
       value: (m['value'] as num?)?.toDouble() ?? 0,
       unit: m['unit']?.toString() ?? '',
-      timestamp: j['timestamp']?.toString() ?? '',
+      timestamp: asUtcTimestamp(j['timestamp']?.toString() ?? ''),
     );
   }
 }
@@ -49,6 +51,6 @@ class HistoricalReading {
   factory HistoricalReading.fromJson(Map<String, dynamic> j) => HistoricalReading(
     sensorType: j['sensorType']?.toString() ?? '',
     avgValue: (j['averageValue'] as num?)?.toDouble() ?? 0,
-    periodStart: j['periodStart']?.toString() ?? '',
+    periodStart: asUtcTimestamp(j['periodStart']?.toString() ?? ''),
   );
 }
