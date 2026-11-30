@@ -32,6 +32,9 @@ class ApiEndpoints {
   static String equipmentById(int id) => '/v1/equipment/$id';
   static String equipmentLink(int equipmentId, int pondId) => '/v1/equipment/$equipmentId/link/$pondId';
   static String equipmentCommand(int equipmentId) => '/v1/equipment/$equipmentId/command';
+  static String pondCommands(int pondId) => '/v1/ponds/$pondId/commands';
+  static String pondMaintenance(int pondId) => '/v1/ponds/$pondId/maintenance';
+  static String pondForecast(int pondId) => '/v1/ponds/$pondId/forecast';
   static String subscriptionByUser(int userId) => '/v1/subscriptions/$userId';
   static String subscriptionCheckout(int userId) => '/v1/subscriptions/$userId/checkout';
   static String usersByFarm(int farmId) => '/v1/users?farmId=$farmId';
