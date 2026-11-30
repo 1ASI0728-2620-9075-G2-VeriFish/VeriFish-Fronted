@@ -77,6 +77,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<void> _createFarm() async {
     if (_creatingFarm) return;
+    final auth = context.read<AuthProvider>();
     if (_farmNameCtrl.text.trim().isEmpty) {
       setState(
         () => _createError = 'Ingresa el nombre de la granja.',
@@ -92,9 +93,20 @@ class _DashboardPageState extends State<DashboardPage> {
         name: _farmNameCtrl.text.trim(),
         address: _farmAddressCtrl.text.trim(),
       );
+      try {
+        await auth.refreshSession();
+      } catch (_) {
+        // The farm exists but the permissions could not be renewed.
+        await auth.logout();
+        if (mounted) context.go('/login');
+        return;
+      }
       if (!mounted) return;
-      await context.read<AuthProvider>().logout();
-      if (mounted) context.go('/login');
+      setState(() {
+        _creatingFarm = false;
+        _showCreateFarm = false;
+      });
+      await _load();
     } catch (error) {
       if (!mounted) return;
       setState(() {

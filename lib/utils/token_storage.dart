@@ -28,6 +28,12 @@ class TokenStorage {
     await prefs.setString(_keyRole, role);
   }
 
+  /// Replaces the token of the current session, keeping the user data.
+  static Future<void> saveToken(String token) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyToken, token);
+  }
+
   static Future<String?> getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(_keyToken);

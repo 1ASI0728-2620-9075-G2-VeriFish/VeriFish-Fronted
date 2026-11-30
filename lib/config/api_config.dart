@@ -6,6 +6,7 @@ class ApiEndpoints {
   static const signin = '/v1/users/signin';
   static const signup = '/v1/users/signup';
   static const usersBase = '/v1/users';
+  static const refreshSession = '/v1/users/refresh';
   static const usersByUsername = '/v1/users/by-username';
   static const farmsBase = '/v1/farms';
   static const ownFarm = '/v1/farms/me';

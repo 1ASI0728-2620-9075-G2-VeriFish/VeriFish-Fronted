@@ -346,7 +346,7 @@ class CreateFarmModal extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             const Text(
-              'Al crear la granja volverás al inicio de sesión para renovar tus permisos.',
+              'Después podrás registrar tus estanques, equipos y operarios.',
             ),
             if (error != null)
               Padding(

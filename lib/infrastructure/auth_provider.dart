@@ -102,6 +102,8 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> refreshSession() => svc.refreshSession();
+
   String _parseError(Object e, {required String fallback}) {
     if (e is DioException) {
       if (e.type == DioExceptionType.connectionTimeout ||
