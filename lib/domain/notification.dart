@@ -49,6 +49,7 @@ class AppNotification {
   };
 
   String get title {
+    if (isPreventive) return 'Aviso preventivo de pH';
     final severity = switch (type.toUpperCase()) {
       'CRITICAL' => 'Alerta crítica',
       'WARNING' => 'Advertencia',

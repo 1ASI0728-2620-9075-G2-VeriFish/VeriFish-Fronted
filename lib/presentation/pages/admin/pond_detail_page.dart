@@ -8,6 +8,7 @@ import '../../../infrastructure/equipment_service.dart';
 import '../../../domain/threshold.dart';
 import '../../../infrastructure/threshold_service.dart';
 import '../../widgets/dashboard_layout.dart';
+import '../../widgets/pond_care_card.dart';
 
 class PondDetailPage extends StatefulWidget {
   final int pondId;
@@ -190,6 +191,8 @@ class _PondDetailPageState extends State<PondDetailPage> {
                           okMax: _threshold?.maxPh ?? 8.0,
                         )),
                       ]),
+                      const SizedBox(height: 24),
+                      PondCareCard(pondId: widget.pondId),
                       const SizedBox(height: 24),
                       _OperatorSection(
                         assignedOperator: _assignedOperator,
