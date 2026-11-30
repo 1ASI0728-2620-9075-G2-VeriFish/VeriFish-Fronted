@@ -1,6 +1,8 @@
 import '../config/api_config.dart';
 import '../domain/equipment.dart';
+import '../domain/equipment_command.dart';
 import 'http_client.dart';
+import 'pending_endpoint.dart';
 
 Future<List<Equipment>> getEquipment({int? farmId}) async {
   final res = await httpClient.get(ApiEndpoints.equipmentBase, queryParameters: farmId != null ? {'farmId': farmId} : null);
@@ -28,6 +30,21 @@ Future<Equipment> linkEquipment(int equipmentId, int pondId) async {
   return Equipment.fromJson(res.data as Map<String, dynamic>);
 }
 
-Future<void> activateActuator(int equipmentId) async {
-  await httpClient.post(ApiEndpoints.equipmentCommand(equipmentId));
+/// Sends the order to the actuator. Returns the queued command when the server
+/// reports it, or null otherwise.
+Future<EquipmentCommand?> activateActuator(int equipmentId) async {
+  final res = await httpClient.post(ApiEndpoints.equipmentCommand(equipmentId));
+  final data = res.data;
+  return data is Map<String, dynamic> && data['commandId'] != null
+      ? EquipmentCommand.fromJson(data)
+      : null;
+}
+
+/// Recent commands of a pond.
+Future<List<EquipmentCommand>> getPondCommands(int pondId) async {
+  final list =
+      await getIfAvailable<List<dynamic>>(ApiEndpoints.pondCommands(pondId));
+  return (list ?? [])
+      .map((e) => EquipmentCommand.fromJson(e as Map<String, dynamic>))
+      .toList();
 }

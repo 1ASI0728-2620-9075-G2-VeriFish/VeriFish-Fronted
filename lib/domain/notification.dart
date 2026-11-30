@@ -9,7 +9,10 @@ class AppNotification {
   final String? triggerSensorType;
   final int? pondId;
 
-  const AppNotification({required this.id, required this.type, required this.message, required this.createdAt, this.triggerValue, this.triggerSensorType, this.pondId});
+  /// `THRESHOLD` (a limit was crossed) or `PREVENTIVE_PH` (a forecast).
+  final String category;
+
+  const AppNotification({required this.id, required this.type, required this.message, required this.createdAt, this.triggerValue, this.triggerSensorType, this.pondId, this.category = 'THRESHOLD'});
 
   factory AppNotification.fromJson(Map<String, dynamic> j) => AppNotification(
     id: j['id'] as int,
@@ -19,6 +22,7 @@ class AppNotification {
     triggerValue: (j['triggerValue'] as num?)?.toDouble(),
     triggerSensorType: j['triggerSensorType']?.toString(),
     pondId: (j['pondId'] as num?)?.toInt(),
+    category: j['category']?.toString() ?? 'THRESHOLD',
   );
 
   String get relativeTime {
@@ -32,6 +36,8 @@ class AppNotification {
   }
 
   bool get isCritical => type.toUpperCase() == 'CRITICAL';
+
+  bool get isPreventive => category == 'PREVENTIVE_PH';
 
   /// Name of the parameter that triggered the alert, when the alert has one.
   String? get sensorLabel => switch (triggerSensorType) {

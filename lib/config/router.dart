@@ -11,12 +11,7 @@ import '../presentation/pages/admin/notifications_page.dart';
 import '../presentation/pages/admin/settings_page.dart';
 import '../presentation/pages/admin/subscriptions_page.dart';
 import '../presentation/pages/admin/parameters_page.dart';
-import '../presentation/pages/operator/operator_home_page.dart';
-import '../presentation/pages/operator/operator_pond_detail_page.dart';
-import '../presentation/pages/operator/operator_history_page.dart';
-import '../presentation/pages/operator/operator_alerts_page.dart';
-import '../presentation/pages/operator/operator_profile_page.dart';
-import '../presentation/pages/operator/operator_equipment_page.dart';
+import 'operator_routes.dart';
 
 GoRouter buildRouter(AuthProvider auth) {
   return GoRouter(
@@ -55,20 +50,7 @@ GoRouter buildRouter(AuthProvider auth) {
       GoRoute(path: '/suscripciones', builder: (_, __) => const SubscriptionsPage()),
 
       // Operator mobile routes
-      GoRoute(path: '/op/home', builder: (_, __) => const OperatorHomePage()),
-      GoRoute(
-        path: '/op/pond/:id',
-        builder: (_, state) =>
-            OperatorPondDetailPage(pondId: int.parse(state.pathParameters['id']!)),
-      ),
-      GoRoute(
-        path: '/op/history/:id',
-        builder: (_, state) =>
-            OperatorHistoryPage(pondId: int.parse(state.pathParameters['id']!)),
-      ),
-      GoRoute(path: '/op/alerts', builder: (_, __) => const OperatorAlertsPage()),
-      GoRoute(path: '/op/equipment', builder: (_, __) => const OperatorEquipmentPage()),
-      GoRoute(path: '/op/profile', builder: (_, __) => const OperatorProfilePage()),
+      ...operatorRoutes(),
     ],
     initialLocation: '/login',
   );

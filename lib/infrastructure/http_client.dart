@@ -5,6 +5,10 @@ import '../utils/token_storage.dart';
 
 final sessionInvalidations = ValueNotifier<int>(0);
 
+/// Marks a request to an endpoint of the contract that the server may not have
+/// yet. The server answers 401 to unknown paths, so it must not end the session.
+const pendingEndpointKey = 'pendingEndpoint';
+
 Dio buildHttpClient() {
   final dio = Dio(
     BaseOptions(
@@ -27,7 +31,8 @@ Dio buildHttpClient() {
       onError: (error, handler) async {
         if (error.response?.statusCode == 401 &&
             error.requestOptions.path != ApiEndpoints.signin &&
-            error.requestOptions.path != ApiEndpoints.signup) {
+            error.requestOptions.path != ApiEndpoints.signup &&
+            error.requestOptions.extra[pendingEndpointKey] != true) {
           await TokenStorage.clear();
           sessionInvalidations.value++;
         }
