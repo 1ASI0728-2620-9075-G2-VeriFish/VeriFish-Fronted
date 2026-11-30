@@ -21,6 +21,7 @@ class ApiEndpoints {
   static String deviceTokens(int userId) => '/v1/users/$userId/device-tokens';
   static String userById(int id) => '/v1/users/$id';
   static String farmById(int id) => '/v1/farms/$id';
+  static String edgeStatus(int farmId) => '/v1/farms/$farmId/edge-status';
   static String createFarmToken(int farmId) => '/v1/iam/farms/$farmId/tokens';
   static String pondsByFarm(int farmId) => '/v1/ponds/farm/$farmId';
   static String pondsByOperator(int operatorId) => '/v1/ponds/operator/$operatorId';

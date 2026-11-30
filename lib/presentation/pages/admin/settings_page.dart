@@ -7,6 +7,7 @@ import '../../../infrastructure/auth_service.dart';
 import '../../../infrastructure/http_client.dart';
 import '../../../config/api_config.dart';
 import '../../widgets/dashboard_layout.dart';
+import '../../widgets/edge_connection_card.dart';
 import 'package:go_router/go_router.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -97,6 +98,10 @@ class _SettingsPageState extends State<SettingsPage> {
               ]),
             ]),
           ]))),
+          if (auth.user?.role == 'ADMIN') ...[
+            const SizedBox(height: 16),
+            EdgeConnectionCard(userId: auth.user!.id),
+          ],
           const SizedBox(height: 16),
           Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Cambiar Contraseña', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: kTextPrimary)),

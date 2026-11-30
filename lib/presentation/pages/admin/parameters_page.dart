@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Threshold;
 import '../../../config/theme.dart';
 import '../../../domain/threshold.dart';
+import '../../../infrastructure/api_error.dart';
 import '../../../infrastructure/threshold_service.dart';
 import '../../widgets/dashboard_layout.dart';
 
@@ -36,8 +37,13 @@ class _ParametersPageState extends State<ParametersPage> {
     try {
       final saved = await saveThresholds(updated);
       if (mounted) setState(() { _threshold = saved; _saving = false; _successMsg = 'Parámetros guardados correctamente'; });
-    } catch (_) {
-      if (mounted) setState(() { _saving = false; _errorMsg = 'Error al guardar los parámetros'; });
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _errorMsg = apiErrorMessage(error, fallback: 'Error al guardar los parámetros');
+        });
+      }
     }
   }
 
@@ -49,7 +55,7 @@ class _ParametersPageState extends State<ParametersPage> {
         padding: const EdgeInsets.all(24),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Parámetros', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: kTextPrimary)),
-          const Text('Configura los umbrales por especie', style: TextStyle(color: kTextSecondary, fontSize: 14)),
+          const Text('Configura los umbrales de tu granja para cada especie', style: TextStyle(color: kTextSecondary, fontSize: 14)),
           const SizedBox(height: 24),
           _SpeciesSelector(
             species: _species,
@@ -67,7 +73,6 @@ class _ParametersPageState extends State<ParametersPage> {
               successMsg: _successMsg,
               errorMsg: _errorMsg,
               onSave: _save,
-              readOnly: _selected != 'OTRO',
             ),
         ]),
       ),
@@ -135,6 +140,7 @@ class _ThresholdFormState extends State<_ThresholdForm> {
   late _RangeController _temp;
   late _RangeController _turb;
   late _RangeController _ph;
+  late TextEditingController _ica;
 
   @override
   void initState() {
@@ -153,8 +159,9 @@ class _ThresholdFormState extends State<_ThresholdForm> {
 
   void _initControllers() {
     final t = widget.threshold;
-    _temp = _RangeController(min: t?.minTemperature ?? 10, max: t?.maxTemperature ?? 20);
-    _turb = _RangeController(min: t?.minTurbidity ?? 0, max: t?.maxTurbidity ?? 50);
+    _temp = _RangeController(min: t?.minTemperature ?? 10, max: t?.maxTemperature ?? 18);
+    _turb = _RangeController(min: t?.minTurbidity ?? 0, max: t?.maxTurbidity ?? 25);
+    _ica = TextEditingController(text: (t?.ica ?? 40.0).toString());
     _ph = _RangeController(min: t?.minPh ?? 6.5, max: t?.maxPh ?? 8.0);
   }
 
@@ -162,6 +169,7 @@ class _ThresholdFormState extends State<_ThresholdForm> {
     _temp.dispose();
     _turb.dispose();
     _ph.dispose();
+    _ica.dispose();
   }
 
   @override
@@ -170,7 +178,12 @@ class _ThresholdFormState extends State<_ThresholdForm> {
     super.dispose();
   }
 
-  bool get _isValid => _temp.isValid && _turb.isValid && _ph.isValid;
+  bool get _isIcaValid {
+    final value = double.tryParse(_ica.text);
+    return value != null && value >= 0 && value <= 100;
+  }
+
+  bool get _isValid => _temp.isValid && _turb.isValid && _ph.isValid && _isIcaValid;
 
   void _submit() {
     if (!_isValid) return;
@@ -183,7 +196,7 @@ class _ThresholdFormState extends State<_ThresholdForm> {
       maxTurbidity: _turb.maxVal,
       minPh: _ph.minVal,
       maxPh: _ph.maxVal,
-      ica: widget.threshold?.ica,
+      ica: double.parse(_ica.text),
     );
     widget.onSave(updated);
   }
@@ -229,12 +242,20 @@ class _ThresholdFormState extends State<_ThresholdForm> {
         child: Row(children: [
           const Icon(Icons.analytics_outlined, color: Color(0xFF10B981)),
           const SizedBox(width: 12),
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Rango de ICA aceptable', style: TextStyle(fontSize: 12, color: kTextSecondary)),
-            Text('${(widget.threshold?.ica ?? 40.0).toStringAsFixed(1)} - 100.0 pts', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF10B981))),
-            const SizedBox(height: 4),
-            const Text('El índice se calcula en el nodo de la granja.', style: TextStyle(fontSize: 11, color: kTextSecondary)),
-          ]),
+          SizedBox(
+            width: 220,
+            child: _RangeField(
+              label: 'ICA mínimo aceptable (0 a 100)',
+              controller: _ica,
+              hasError: !_isIcaValid,
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+          const SizedBox(width: 16),
+          const Expanded(
+            child: Text('El índice se calcula en el nodo de la granja.',
+                style: TextStyle(fontSize: 11, color: kTextSecondary)),
+          ),
         ]),
       ),
       const SizedBox(height: 24),
@@ -257,7 +278,7 @@ class _ThresholdFormState extends State<_ThresholdForm> {
           ),
           if (!_isValid) ...[
             const SizedBox(width: 12),
-            const Text('El mínimo no puede ser mayor que el máximo', style: TextStyle(color: kError, fontSize: 12)),
+            const Text('Revisa los rangos: mínimo menor que máximo e ICA entre 0 y 100', style: TextStyle(color: kError, fontSize: 12)),
           ],
         ]),
     ]);
