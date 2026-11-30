@@ -65,6 +65,15 @@ Future<User> login(String username, String password) async {
   return User(id: id, username: username, firstName: firstName, lastName: lastName, email: email, role: role);
 }
 
+/// Asks for a new token with the current permissions, for example after
+/// creating a farm, so the user stays signed in.
+Future<void> refreshSession() async {
+  final res = await httpClient.post(ApiEndpoints.refreshSession);
+  final token = (res.data as Map<String, dynamic>)['token']?.toString() ?? '';
+  if (token.isEmpty) throw StateError('The server did not return a token');
+  await TokenStorage.saveToken(token);
+}
+
 Future<User> register({
   required String username,
   required String firstName,

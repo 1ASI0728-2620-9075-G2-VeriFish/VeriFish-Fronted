@@ -50,7 +50,7 @@ class _EquipmentPageState extends State<EquipmentPage> {
           _farmId = null;
           _loading = false;
           _loadError =
-              'No tienes una granja. Créala desde el Dashboard y vuelve a ingresar.';
+              'No tienes una granja. Créala desde el Dashboard.';
         });
         return;
       }

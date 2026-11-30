@@ -66,8 +66,9 @@ Future<Pond> deassignOperatorFromPond(int pondId, int operatorId) async {
   return Pond.fromJson(res.data as Map<String, dynamic>);
 }
 
-Future<List<Map<String, dynamic>>> getOperators() async {
-  final res = await httpClient.get(ApiEndpoints.usersBase);
+/// Operators of one farm.
+Future<List<Map<String, dynamic>>> getOperators(int farmId) async {
+  final res = await httpClient.get(ApiEndpoints.usersByFarm(farmId));
   final list = res.data as List? ?? [];
   return list
       .map((e) => e as Map<String, dynamic>)

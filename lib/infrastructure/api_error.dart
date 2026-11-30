@@ -6,7 +6,7 @@ String apiErrorMessage(Object error, {required String fallback}) {
     case 401:
       return 'Tu sesión venció. Cierra sesión y vuelve a ingresar.';
     case 403:
-      return 'No tienes acceso a este recurso. Verifica tu granja y vuelve a ingresar si acabas de crearla.';
+      return 'No tienes acceso a este recurso. Verifica que pertenezca a tu granja.';
     case 409:
       return 'Ya existe un registro con ese código. Revisa los datos e intenta de nuevo.';
   }

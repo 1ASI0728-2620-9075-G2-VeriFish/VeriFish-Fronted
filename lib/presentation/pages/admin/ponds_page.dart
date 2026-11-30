@@ -48,7 +48,7 @@ class _PondsPageState extends State<PondsPage> {
           _farmId = null;
           _loading = false;
           _loadError =
-              'No tienes una granja. Créala desde el Dashboard y vuelve a ingresar.';
+              'No tienes una granja. Créala desde el Dashboard.';
         });
         return;
       }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Threshold;
 import '../../../config/theme.dart';
 import '../../../domain/pond.dart';
+import '../../../infrastructure/api_error.dart';
 import '../../../infrastructure/pond_service.dart';
 import '../../../domain/equipment.dart';
 import '../../../infrastructure/equipment_service.dart';
@@ -35,7 +36,7 @@ class _PondDetailPageState extends State<PondDetailPage> {
       final pondRes = await getPond(widget.pondId);
       final results = await Future.wait([
         getTelemetryStatus(widget.pondId),
-        getOperators(),
+        getOperators(pondRes.farmId),
         getEquipment(farmId: pondRes.farmId),
       ]);
       final threshold = await getThresholds(pondRes.species);
@@ -101,10 +102,15 @@ class _PondDetailPageState extends State<PondDetailPage> {
             ElevatedButton(
               onPressed: selected == null ? null : () async {
                 Navigator.pop(ctx);
+                final messenger = ScaffoldMessenger.of(context);
                 try {
                   await assignOperatorToPond(widget.pondId, int.parse(selected!));
                   _load();
-                } catch (_) {}
+                } catch (error) {
+                  messenger.showSnackBar(SnackBar(
+                    content: Text(apiErrorMessage(error, fallback: 'No se pudo asignar el operario.')),
+                  ));
+                }
               },
               child: const Text('Asignar'),
             ),
