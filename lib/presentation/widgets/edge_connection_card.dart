@@ -132,6 +132,15 @@ class _EdgeConnectionCardState extends State<EdgeConnectionCard> {
         ),
       ),
       const SizedBox(height: 12),
+      FilledButton.icon(
+        onPressed: () => _copy(credentials.pairingCode, 'Código de vinculación'),
+        icon: const Icon(Icons.link, size: 18),
+        label: const Text('Copiar código de vinculación'),
+      ),
+      const SizedBox(height: 4),
+      const Text('Pégalo en el panel del Edge (puerto 5001) y pulsa Vincular.',
+          style: TextStyle(fontSize: 11, color: kTextSecondary)),
+      const SizedBox(height: 12),
       OutlinedButton.icon(
         onPressed: () => _copy(credentials.toEnvFile(apiBaseUrl), 'Archivo .env'),
         icon: const Icon(Icons.copy_all_outlined, size: 18),

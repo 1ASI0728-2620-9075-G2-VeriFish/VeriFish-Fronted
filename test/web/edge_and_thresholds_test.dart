@@ -37,6 +37,12 @@ void main() {
     expect(file, contains('FARM_ID=3\n'));
   });
 
+  test('the pairing code joins the farm id and the key in one value', () {
+    const credentials = EdgeCredentials(farmId: 15, farmKey: 'test-farm-key');
+
+    expect(credentials.pairingCode, '15:test-farm-key');
+  });
+
   testWidgets('the farm key stays hidden until the administrator shows it', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final original = httpClient.httpClientAdapter;

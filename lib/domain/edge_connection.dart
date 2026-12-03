@@ -10,6 +10,9 @@ class EdgeCredentials {
         farmKey: json['farmToken']?.toString() ?? '',
       );
 
+  /// Single code the administrator pastes in the Edge panel to connect it: `<farmId>:<farmKey>`.
+  String get pairingCode => '$farmId:$farmKey';
+
   /// Lines for the `.env` file of the Edge. [apiUrl] is the web API address, ending in `/api`.
   String toEnvFile(String apiUrl) {
     final server = serverUrl(apiUrl);
