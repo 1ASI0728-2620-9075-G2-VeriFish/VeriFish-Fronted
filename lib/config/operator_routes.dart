@@ -9,7 +9,7 @@ import '../presentation/pages/operator/operator_profile_page.dart';
 /// Routes of the operator app. Every path starts with `/op/`, which is what the
 /// role redirect in `router.dart` relies on.
 List<RouteBase> operatorRoutes() => [
-  GoRoute(path: '/op/home', builder: (_, __) => const OperatorHomePage()),
+  GoRoute(path: '/op/home', builder: (_, _) => const OperatorHomePage()),
   GoRoute(
     path: '/op/pond/:id',
     builder: (_, state) =>
@@ -20,7 +20,10 @@ List<RouteBase> operatorRoutes() => [
     builder: (_, state) =>
         OperatorHistoryPage(pondId: int.parse(state.pathParameters['id']!)),
   ),
-  GoRoute(path: '/op/alerts', builder: (_, __) => const OperatorAlertsPage()),
-  GoRoute(path: '/op/equipment', builder: (_, __) => const OperatorEquipmentPage()),
-  GoRoute(path: '/op/profile', builder: (_, __) => const OperatorProfilePage()),
+  GoRoute(path: '/op/alerts', builder: (_, _) => const OperatorAlertsPage()),
+  GoRoute(
+    path: '/op/equipment',
+    builder: (_, _) => const OperatorEquipmentPage(),
+  ),
+  GoRoute(path: '/op/profile', builder: (_, _) => const OperatorProfilePage()),
 ];
