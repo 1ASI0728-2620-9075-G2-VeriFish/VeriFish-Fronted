@@ -167,6 +167,11 @@ class _OperatorPondDetailPageState extends State<OperatorPondDetailPage> {
               child: Row(
                 children: [
                   IconButton(
+                    tooltip: context.tr('operator.back'),
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
                     icon: const Icon(Icons.arrow_back_ios, color: kNavy, size: 20),
                     onPressed: () => context.go('/op/home'),
                   ),
@@ -300,7 +305,8 @@ class _OperatorPondDetailPageState extends State<OperatorPondDetailPage> {
           ),
           const SizedBox(height: 12),
           _MetricCard(
-            label: 'ICA (${context.tr('common.ica').toUpperCase()})',
+            label:
+                '${context.tr('operator.shortIca')} (${context.tr('common.ica').toUpperCase()})',
             reading: _get('ICA'),
             unit: 'pts',
             decimals: 1,
@@ -352,6 +358,7 @@ class _OperatorPondDetailPageState extends State<OperatorPondDetailPage> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: kNavy,
                 foregroundColor: Colors.white,
+                minimumSize: const Size(double.infinity, 48),
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
               onPressed: () => context.go('/op/history/${widget.pondId}'),

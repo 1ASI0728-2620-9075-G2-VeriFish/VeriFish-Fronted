@@ -247,6 +247,11 @@ class _OperatorHistoryPageState extends State<OperatorHistoryPage>
               child: Row(
                 children: [
                   IconButton(
+                    tooltip: context.tr('operator.back'),
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
                     icon: const Icon(
                       Icons.arrow_back_ios,
                       color: kNavy,
@@ -254,12 +259,19 @@ class _OperatorHistoryPageState extends State<OperatorHistoryPage>
                     ),
                     onPressed: () => context.go('/op/pond/${widget.pondId}'),
                   ),
-                  Text(
-                    context.tr('operator.historyTitle'),
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: kNavy,
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        context.tr('operator.historyTitle'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: kNavy,
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -332,7 +344,8 @@ class _OperatorHistoryPageState extends State<OperatorHistoryPage>
                 ),
                 const SizedBox(height: 16),
                 _BarChartCard(
-                  title: 'ICA (${context.tr('common.ica').toUpperCase()})',
+                  title:
+                      '${context.tr('operator.shortIca')} (${context.tr('common.ica').toUpperCase()})',
                   values: _getChartValues('ICA'),
                   okMax: 100.0,
                   okMin: _threshold?.ica ?? 40.0,
@@ -397,24 +410,40 @@ class _FilterTabs extends StatelessWidget {
       children: filters.asMap().entries.map((e) {
         final isSelected = e.key == selected;
         return Expanded(
-          child: GestureDetector(
-            onTap: () => onSelect(e.key),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              margin: EdgeInsets.only(right: e.key == filters.length - 1 ? 0 : 8),
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              decoration: BoxDecoration(
-                color: isSelected ? kNavy : kSurface,
-                borderRadius: BorderRadius.circular(8),
-                border: isSelected ? null : Border.all(color: kBorder),
-              ),
-              child: Text(
-                e.value,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                  color: isSelected ? Colors.white : kTextSecondary,
+          child: Semantics(
+            button: true,
+            selected: isSelected,
+            label: e.value,
+            child: GestureDetector(
+              onTap: () => onSelect(e.key),
+              behavior: HitTestBehavior.opaque,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  margin: EdgeInsets.only(
+                    right: e.key == filters.length - 1 ? 0 : 8,
+                  ),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 10,
+                    horizontal: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isSelected ? kNavy : kSurface,
+                    borderRadius: BorderRadius.circular(8),
+                    border: isSelected ? null : Border.all(color: kBorder),
+                  ),
+                  child: Text(
+                    e.value,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight:
+                          isSelected ? FontWeight.w600 : FontWeight.normal,
+                      color: isSelected ? Colors.white : kTextSecondary,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -557,7 +586,10 @@ class _BarChartCard extends StatelessWidget {
                           color: kError,
                           fontWeight: FontWeight.bold,
                         ),
-                        labelResolver: (line) => 'MAX ${okMax.toStringAsFixed(1)}',
+                        labelResolver: (line) => context.tr(
+                          'operator.chartMax',
+                          {'v': okMax.toStringAsFixed(1)},
+                        ),
                       ),
                     ),
                     if (okMin != null)
@@ -575,8 +607,10 @@ class _BarChartCard extends StatelessWidget {
                             color: kError,
                             fontWeight: FontWeight.bold,
                           ),
-                          labelResolver: (line) =>
-                              'MIN ${okMin!.toStringAsFixed(1)}',
+                          labelResolver: (line) => context.tr(
+                            'operator.chartMin',
+                            {'v': okMin!.toStringAsFixed(1)},
+                          ),
                         ),
                       ),
                   ],
@@ -641,7 +675,7 @@ class _ReadingCard extends StatelessWidget {
       return context.tr('common.ph');
     }
     if (matchesSensorType(reading.sensorType, 'ICA')) {
-      return 'ICA';
+      return context.tr('operator.shortIca');
     }
     return reading.sensorType;
   }
@@ -718,25 +752,25 @@ class _ReadingCard extends StatelessWidget {
               _ValueTile(
                 icon: Icons.thermostat_outlined,
                 value: isTemp ? '${reading.value.toStringAsFixed(2)}°C' : '--',
-                label: 'TEMP',
+                label: context.tr('operator.shortTemp').toUpperCase(),
                 alert: isAlert && isTemp,
               ),
               _ValueTile(
                 icon: Icons.water_outlined,
                 value: isTurb ? '${reading.value.toStringAsFixed(2)} NTU' : '--',
-                label: 'TURB',
+                label: context.tr('operator.shortTurb').toUpperCase(),
                 alert: isAlert && isTurb,
               ),
               _ValueTile(
                 icon: Icons.science_outlined,
                 value: isPh ? reading.value.toStringAsFixed(2) : '--',
-                label: 'PH',
+                label: context.tr('common.ph').toUpperCase(),
                 alert: isAlert && isPh,
               ),
               _ValueTile(
                 icon: Icons.analytics_outlined,
                 value: isIca ? reading.value.toStringAsFixed(1) : '--',
-                label: 'ICA',
+                label: context.tr('operator.shortIca').toUpperCase(),
                 alert: isAlert && isIca,
               ),
             ],
@@ -802,31 +836,36 @@ class _LoadMoreButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: BoxDecoration(
-          color: kSurface,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: kBorder, width: 1.5),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.refresh, size: 16, color: kTextSecondary),
-            const SizedBox(width: 8),
-            Text(
-              context.tr('operator.loadMore'),
-              style: const TextStyle(
-                fontSize: 14,
-                color: kTextSecondary,
-                fontWeight: FontWeight.w500,
+    return Semantics(
+      button: true,
+      label: context.tr('operator.loadMore'),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          width: double.infinity,
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            color: kSurface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: kBorder, width: 1.5),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.refresh, size: 16, color: kTextSecondary),
+              const SizedBox(width: 8),
+              Text(
+                context.tr('operator.loadMore'),
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: kTextSecondary,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

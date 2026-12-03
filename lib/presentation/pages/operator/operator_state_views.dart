@@ -166,6 +166,7 @@ class OperatorStateView extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: kNavy,
                   side: const BorderSide(color: kBorder),
+                  minimumSize: const Size(140, 48),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,
                     vertical: 12,

@@ -135,12 +135,15 @@ class _OperatorHomePageState extends State<OperatorHomePage> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
         children: [
-          Text(
-            context.tr('operator.myPonds'),
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: kNavy,
+          Semantics(
+            header: true,
+            child: Text(
+              context.tr('operator.myPonds'),
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: kNavy,
+              ),
             ),
           ),
           const SizedBox(height: 4),
@@ -214,6 +217,7 @@ class _OpHeader extends StatelessWidget {
             children: [
               IconButton(
                 tooltip: context.tr('operator.tabAlerts'),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 icon: const Icon(
                   Icons.notifications_outlined,
                   color: kNavy,
@@ -422,7 +426,7 @@ class _PondCard extends StatelessWidget {
                     const SizedBox(width: 6),
                     _SensorTile(
                       icon: Icons.thermostat_outlined,
-                      label: 'Temp',
+                      label: context.tr('operator.shortTemp'),
                       value: temp != null
                           ? '${temp.value.toStringAsFixed(1)}°C'
                           : '--',
@@ -431,7 +435,7 @@ class _PondCard extends StatelessWidget {
                     const SizedBox(width: 6),
                     _SensorTile(
                       icon: Icons.water_outlined,
-                      label: 'NTU',
+                      label: context.tr('operator.shortTurb'),
                       value: turb != null
                           ? turb.value.toStringAsFixed(1)
                           : '--',
@@ -440,7 +444,7 @@ class _PondCard extends StatelessWidget {
                     const SizedBox(width: 6),
                     _SensorTile(
                       icon: Icons.analytics_outlined,
-                      label: 'ICA',
+                      label: context.tr('operator.shortIca'),
                       value: ica != null ? ica.value.toStringAsFixed(0) : '--',
                       alert: _icaAlert,
                     ),

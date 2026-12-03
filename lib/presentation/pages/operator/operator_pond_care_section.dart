@@ -507,6 +507,11 @@ class _TwoTapMaintenanceSheetState extends State<_TwoTapMaintenanceSheet> {
                     ),
                   ),
                   IconButton(
+                    tooltip: context.tr('common.cancel'),
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
                     icon: const Icon(Icons.close, color: kTextSecondary),
                     onPressed: () => Navigator.of(context).pop(),
                   ),

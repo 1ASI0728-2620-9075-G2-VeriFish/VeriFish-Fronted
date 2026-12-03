@@ -179,6 +179,9 @@ class _OperatorAlertsPageState extends State<OperatorAlertsPage> {
                   if (!_loading && _notifications.isNotEmpty)
                     TextButton(
                       onPressed: _markingRead ? null : _markAllRead,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
                       child: Text(
                         context.tr('operator.markAllRead'),
                         style: const TextStyle(
@@ -318,7 +321,32 @@ class _AlertCard extends StatelessWidget {
     _ => Icons.warning_amber_rounded,
   };
 
+  String? _localizedSensor(BuildContext context) =>
+      switch (notif.triggerSensorType) {
+        'TEMPERATURE' => context.tr('common.temperature'),
+        'TURBIDITY' => context.tr('common.turbidity'),
+        'PH' => context.tr('common.ph'),
+        'ICA' => context.tr('operator.shortIca'),
+        _ => null,
+      };
+
+  String _localizedTitle(BuildContext context) {
+    if (notif.isPreventive) return context.tr('operator.preventiveAlert');
+    final severity = switch (notif.type.toUpperCase()) {
+      'CRITICAL' => context.tr('operator.criticalBadge'),
+      'WARNING' => context.tr('operator.priorityWarning'),
+      _ => notif.type,
+    };
+    final sensor = _localizedSensor(context);
+    if (sensor == null) return severity;
+    return context.tr(
+      'operator.alertWithSensor',
+      {'severity': severity, 'sensor': sensor},
+    );
+  }
+
   _AlertStyle _style(BuildContext context) {
+    final title = _localizedTitle(context);
     if (notif.isPreventive) {
       return _AlertStyle(
         barColor: kWarning,
@@ -326,7 +354,7 @@ class _AlertCard extends StatelessWidget {
         iconBg: const Color(0xFFFEF3C7),
         icon: Icons.schedule_rounded,
         iconColor: kWarning,
-        title: context.tr('operator.preventiveAlert'),
+        title: title,
         subtitleHint: context.tr('operator.preventiveHint'),
         priority: context.tr('operator.preventiveBadge'),
         priorityIcon: Icons.schedule_outlined,
@@ -341,7 +369,7 @@ class _AlertCard extends StatelessWidget {
         iconBg: const Color(0xFFFEE2E2),
         icon: Icons.error_rounded,
         iconColor: kError,
-        title: notif.title,
+        title: title,
         subtitleHint: context.tr('operator.criticalHint'),
         priority: context.tr('operator.criticalBadge'),
         priorityIcon: Icons.error_outline_rounded,
@@ -356,7 +384,7 @@ class _AlertCard extends StatelessWidget {
         iconBg: const Color(0xFFFEF3C7),
         icon: _sensorIcon,
         iconColor: kWarning,
-        title: notif.title,
+        title: title,
         subtitleHint: null,
         priority: context.tr('operator.priorityWarning'),
         priorityIcon: Icons.warning_amber_rounded,
@@ -371,7 +399,7 @@ class _AlertCard extends StatelessWidget {
       iconBg: kBackground,
       icon: Icons.check_circle_outline,
       iconColor: kTextSecondary,
-      title: notif.title,
+      title: title,
       subtitleHint: null,
       priority: null,
       priorityIcon: null,
@@ -399,19 +427,23 @@ class _AlertCard extends StatelessWidget {
             ? context.tr('operator.pondFallback', {'id': notif.pondId!})
             : null);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: s.bgColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: kBorder),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
+    return Semantics(
+      button: onTap != null,
+      container: true,
+      label: '${s.title}. ${notif.message}',
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
+          color: s.bgColor,
           borderRadius: BorderRadius.circular(12),
-          child: IntrinsicHeight(
+          border: Border.all(color: kBorder),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(12),
+            child: IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -587,6 +619,7 @@ class _AlertCard extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }
