@@ -11,6 +11,8 @@ import '../presentation/pages/admin/notifications_page.dart';
 import '../presentation/pages/admin/settings_page.dart';
 import '../presentation/pages/admin/subscriptions_page.dart';
 import '../presentation/pages/admin/parameters_page.dart';
+import '../presentation/pages/admin/traceability_page.dart';
+import '../presentation/pages/public/verify_page.dart';
 import 'operator_routes.dart';
 
 GoRouter buildRouter(AuthProvider auth) {
@@ -20,6 +22,10 @@ GoRouter buildRouter(AuthProvider auth) {
       final loggedIn = auth.isAuthenticated;
       final isOperator = auth.user?.role == 'OPERATOR';
       final loc = state.matchedLocation;
+
+      // Anyone can verify a certificate from its QR, with or without a session.
+      if (loc.startsWith('/verify/')) return null;
+
       final isAuth = loc == '/login' || loc == '/register';
 
       if (!loggedIn && !isAuth) return '/login';
@@ -48,6 +54,13 @@ GoRouter buildRouter(AuthProvider auth) {
       GoRoute(path: '/configuracion', builder: (_, __) => const SettingsPage()),
       GoRoute(path: '/parametros', builder: (_, __) => const ParametersPage()),
       GoRoute(path: '/suscripciones', builder: (_, __) => const SubscriptionsPage()),
+      GoRoute(path: '/trazabilidad', builder: (_, __) => const TraceabilityPage()),
+
+      // Public page opened by the QR of a certificate
+      GoRoute(
+        path: '/verify/:code',
+        builder: (_, state) => VerifyPage(publicCode: state.pathParameters['code']!),
+      ),
 
       // Operator mobile routes
       ...operatorRoutes(),

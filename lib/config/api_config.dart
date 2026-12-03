@@ -14,6 +14,8 @@ class ApiEndpoints {
   static const equipmentBase = '/v1/equipment';
   static const plansBase = '/v1/plans';
   static const telemetryIngest = '/v1/telemetry/manual-ingest';
+  static const batches = '/v1/batches';
+  static const certificates = '/v1/certificates';
 
   static String notifications(int userId) => '/v1/users/$userId/notifications';
   static String markNotificationsRead(int userId) => '/v1/users/$userId/notifications/read';
@@ -39,6 +41,10 @@ class ApiEndpoints {
   static String subscriptionByUser(int userId) => '/v1/subscriptions/$userId';
   static String subscriptionCheckout(int userId) => '/v1/subscriptions/$userId/checkout';
   static String usersByFarm(int farmId) => '/v1/users?farmId=$farmId';
+  static String batchHarvest(int batchId) => '/v1/batches/$batchId/harvest';
+  static String batchCertificate(int batchId) => '/v1/batches/$batchId/certificate';
+  static String certificateRetry(int certificateId) => '/v1/certificates/$certificateId/anchor/retry';
+  static String publicVerify(String publicCode) => '/v1/public/verify/$publicCode';
 
   static const thresholdsBase = '/v1/telemetry/thresholds';
   static String thresholdsBySpecies(String species) => '/v1/telemetry/thresholds/$species';
