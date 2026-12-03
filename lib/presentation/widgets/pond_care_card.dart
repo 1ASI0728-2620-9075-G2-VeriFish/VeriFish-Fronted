@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../config/theme.dart';
@@ -42,18 +44,30 @@ class _PondCareCardState extends State<PondCareCard> {
   List<MaintenanceRecord> _history = [];
   String? _error;
   bool _loading = true;
+  Timer? _liveTimer;
 
   @override
   void initState() {
     super.initState();
     _load();
+    // New forecasts and maintenance records appear without reloading the page.
+    _liveTimer = Timer.periodic(const Duration(seconds: 15), (_) => _load(silent: true));
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  @override
+  void dispose() {
+    _liveTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load({bool silent = false}) async {
+    if (silent && (_loading || !mounted)) return;
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final forecast = await getPhForecast(widget.pondId);
       final history = await getMaintenance(widget.pondId);
@@ -64,7 +78,7 @@ class _PondCareCardState extends State<PondCareCard> {
         _loading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || silent) return;
       setState(() {
         _error = apiErrorMessage(error,
             fallback: 'No se pudo consultar el pronóstico del estanque.');
