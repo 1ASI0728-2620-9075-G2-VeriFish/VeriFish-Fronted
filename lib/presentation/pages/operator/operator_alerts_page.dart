@@ -1,22 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../config/theme.dart';
+import '../../../domain/notification.dart';
+import '../../../infrastructure/api_error.dart';
 import '../../../infrastructure/auth_provider.dart';
 import '../../../infrastructure/notification_service.dart';
 import '../../../infrastructure/pond_service.dart';
-import '../../../domain/notification.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../widgets/operator_layout.dart';
+import 'operator_state_views.dart';
 
 class OperatorAlertsPage extends StatefulWidget {
   const OperatorAlertsPage({super.key});
+
   @override
-  State<OperatorAlertsPage> createState() => _State();
+  State<OperatorAlertsPage> createState() => _OperatorAlertsPageState();
 }
 
-class _State extends State<OperatorAlertsPage> {
+class _OperatorAlertsPageState extends State<OperatorAlertsPage> {
   List<AppNotification> _notifications = [];
   Map<int, String> _pondNames = {};
   bool _loading = true;
+  bool _offline = false;
+  bool _markingRead = false;
+  String? _error;
 
   @override
   void initState() {
@@ -26,13 +34,33 @@ class _State extends State<OperatorAlertsPage> {
 
   Future<void> _load() async {
     final userId = context.read<AuthProvider>().user?.id ?? 0;
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _offline = false;
+      _error = null;
+    });
     _loadPondNames(userId);
     try {
       final notifs = await getNotifications(userId);
-      if (mounted) setState(() { _notifications = notifs; _loading = false; });
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _notifications = notifs;
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      final offline = isOfflineError(e);
+      setState(() {
+        _loading = false;
+        _offline = offline;
+        _error = offline
+            ? context.tr('operator.offlineTitle')
+            : apiErrorMessage(
+                e,
+                fallback: context.tr('operator.loadErrorAlerts'),
+              );
+      });
     }
   }
 
@@ -40,14 +68,51 @@ class _State extends State<OperatorAlertsPage> {
   Future<void> _loadPondNames(int userId) async {
     try {
       final ponds = await getPondsByOperator(userId);
-      if (mounted) setState(() => _pondNames = {for (final p in ponds) p.id: p.name});
+      if (mounted) {
+        setState(() => _pondNames = {for (final p in ponds) p.id: p.name});
+      }
     } catch (_) {}
   }
 
   Future<void> _markAllRead() async {
+    if (_markingRead) return;
     final userId = context.read<AuthProvider>().user?.id ?? 0;
-    await markAllRead(userId);
-    _load();
+    setState(() => _markingRead = true);
+    try {
+      await markAllRead(userId);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.tr('operator.markedAllRead')),
+          backgroundColor: kSuccess,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            apiErrorMessage(
+              e,
+              fallback: context.tr('operator.loadErrorAlerts'),
+            ),
+          ),
+          backgroundColor: kError,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _markingRead = false);
+    }
+  }
+
+  void _openPond(int pondId) {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.go('/op/pond/$pondId');
+    }
   }
 
   bool _isToday(String timestamp) {
@@ -64,7 +129,9 @@ class _State extends State<OperatorAlertsPage> {
     try {
       final dt = DateTime.parse(timestamp).toLocal();
       final yesterday = DateTime.now().subtract(const Duration(days: 1));
-      return dt.year == yesterday.year && dt.month == yesterday.month && dt.day == yesterday.day;
+      return dt.year == yesterday.year &&
+          dt.month == yesterday.month &&
+          dt.day == yesterday.day;
     } catch (_) {
       return false;
     }
@@ -73,89 +140,162 @@ class _State extends State<OperatorAlertsPage> {
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().user;
-    final todayNotifs = _notifications.where((n) => _isToday(n.createdAt)).toList();
-    final yesterdayNotifs = _notifications.where((n) => _isYesterday(n.createdAt)).toList();
-    final olderNotifs = _notifications
-        .where((n) => !_isToday(n.createdAt) && !_isYesterday(n.createdAt))
-        .toList();
 
     return OperatorLayout(
       currentRoute: '/op/alerts',
       child: SafeArea(
-        child: Column(children: [
-          Container(
-            color: kSurface,
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('YakuControl',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kNavy)),
-              Text('Hola, ${user?.firstName ?? ''}',
-                  style: const TextStyle(fontSize: 14, color: kTextSecondary)),
-            ]),
-          ),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator(color: kPrimary))
-                : RefreshIndicator(
-                    onRefresh: _load,
-                    child: _notifications.isEmpty
-                        ? const Center(
-                            child: Text('Sin alertas por ahora',
-                                style: TextStyle(color: kTextSecondary)))
-                        : ListView(
-                            padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-                            children: [
-                              if (todayNotifs.isNotEmpty) ...[
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    const Text('HOY',
-                                        style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: kTextSecondary,
-                                            letterSpacing: 1)),
-                                    GestureDetector(
-                                      onTap: _markAllRead,
-                                      child: const Text('Marcar todas como leídas',
-                                          style: TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w600,
-                                              color: kSuccess)),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 12),
-                                ...todayNotifs.map((n) => _AlertCard(notif: n, pondName: _pondNames[n.pondId])),
-                              ],
-                              if (yesterdayNotifs.isNotEmpty) ...[
-                                const SizedBox(height: 8),
-                                const Text('AYER',
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: kTextSecondary,
-                                        letterSpacing: 1)),
-                                const SizedBox(height: 12),
-                                ...yesterdayNotifs.map((n) => _AlertCard(notif: n, pondName: _pondNames[n.pondId])),
-                              ],
-                              if (olderNotifs.isNotEmpty) ...[
-                                const SizedBox(height: 8),
-                                const Text('ANTERIOR',
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: kTextSecondary,
-                                        letterSpacing: 1)),
-                                const SizedBox(height: 12),
-                                ...olderNotifs.map((n) => _AlertCard(notif: n, pondName: _pondNames[n.pondId])),
-                              ],
-                            ],
+        child: Column(
+          children: [
+            Container(
+              color: kSurface,
+              padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          context.tr('operator.alertsTitle'),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: kNavy,
                           ),
+                        ),
+                        Text(
+                          context.tr(
+                            'operator.greeting',
+                            {'name': user?.firstName ?? ''},
+                          ),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: kTextSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-          ),
-        ]),
+                  if (!_loading && _notifications.isNotEmpty)
+                    TextButton(
+                      onPressed: _markingRead ? null : _markAllRead,
+                      child: Text(
+                        context.tr('operator.markAllRead'),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: kSuccess,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(child: _buildBody(context)),
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    if (_loading) return const OperatorLoadingView();
+    if (_offline) return OperatorStateView.offline(context, onRetry: _load);
+    if (_error != null) {
+      return OperatorStateView.error(
+        context,
+        message: _error!,
+        onRetry: _load,
+      );
+    }
+
+    final todayNotifs =
+        _notifications.where((n) => _isToday(n.createdAt)).toList();
+    final yesterdayNotifs =
+        _notifications.where((n) => _isYesterday(n.createdAt)).toList();
+    final olderNotifs = _notifications
+        .where((n) => !_isToday(n.createdAt) && !_isYesterday(n.createdAt))
+        .toList();
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: _notifications.isEmpty
+          ? ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                const SizedBox(height: 80),
+                OperatorStateView(
+                  icon: Icons.notifications_none_rounded,
+                  iconColor: kPrimary,
+                  title: context.tr('operator.noAlerts'),
+                ),
+              ],
+            )
+          : ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+              children: [
+                if (todayNotifs.isNotEmpty) ...[
+                  Text(
+                    context.tr('operator.today'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: kTextSecondary,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ...todayNotifs.map(
+                    (n) => _AlertCard(
+                      notif: n,
+                      pondName: _pondNames[n.pondId],
+                      onTap: n.pondId != null ? () => _openPond(n.pondId!) : null,
+                    ),
+                  ),
+                ],
+                if (yesterdayNotifs.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    context.tr('operator.yesterday'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: kTextSecondary,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ...yesterdayNotifs.map(
+                    (n) => _AlertCard(
+                      notif: n,
+                      pondName: _pondNames[n.pondId],
+                      onTap: n.pondId != null ? () => _openPond(n.pondId!) : null,
+                    ),
+                  ),
+                ],
+                if (olderNotifs.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    context.tr('operator.older'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: kTextSecondary,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ...olderNotifs.map(
+                    (n) => _AlertCard(
+                      notif: n,
+                      pondName: _pondNames[n.pondId],
+                      onTap: n.pondId != null ? () => _openPond(n.pondId!) : null,
+                    ),
+                  ),
+                ],
+              ],
+            ),
     );
   }
 }
@@ -163,16 +303,38 @@ class _State extends State<OperatorAlertsPage> {
 class _AlertCard extends StatelessWidget {
   final AppNotification notif;
   final String? pondName;
-  const _AlertCard({required this.notif, this.pondName});
+  final VoidCallback? onTap;
 
-  IconData get _icon => switch (notif.triggerSensorType) {
-    'TEMPERATURE' => Icons.thermostat_outlined,
-    'TURBIDITY' => Icons.water_drop_outlined,
-    'PH' => Icons.science_outlined,
-    _ => Icons.warning_rounded,
-  };
+  const _AlertCard({
+    required this.notif,
+    this.pondName,
+    this.onTap,
+  });
 
-  _AlertStyle get _style {
+  IconData get _icon {
+    if (notif.isPreventive) return Icons.schedule_outlined;
+    return switch (notif.triggerSensorType) {
+      'TEMPERATURE' => Icons.thermostat_outlined,
+      'TURBIDITY' => Icons.water_drop_outlined,
+      'PH' => Icons.science_outlined,
+      _ => Icons.warning_rounded,
+    };
+  }
+
+  _AlertStyle _style(BuildContext context) {
+    if (notif.isPreventive) {
+      return _AlertStyle(
+        barColor: kWarning,
+        bgColor: const Color(0xFFFFFBEB),
+        iconBg: const Color(0xFFFEF3C7),
+        icon: _icon,
+        iconColor: kWarning,
+        title: context.tr('operator.preventiveAlert'),
+        priority: context.tr('operator.preventiveAlert'),
+        priorityColor: kWarning,
+        priorityBg: const Color(0xFFFEF3C7),
+      );
+    }
     if (notif.isCritical) {
       return _AlertStyle(
         barColor: kError,
@@ -181,7 +343,7 @@ class _AlertCard extends StatelessWidget {
         icon: _icon,
         iconColor: kError,
         title: notif.title,
-        priority: 'Prioridad Alta',
+        priority: context.tr('operator.priorityHigh'),
         priorityColor: kError,
         priorityBg: const Color(0xFFFEE2E2),
       );
@@ -194,7 +356,7 @@ class _AlertCard extends StatelessWidget {
         icon: _icon,
         iconColor: kWarning,
         title: notif.title,
-        priority: 'Advertencia',
+        priority: context.tr('operator.priorityWarning'),
         priorityColor: kWarning,
         priorityBg: const Color(0xFFFEF3C7),
       );
@@ -226,7 +388,12 @@ class _AlertCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = _style;
+    final s = _style(context);
+    final pondLabel = pondName ??
+        (notif.pondId != null
+            ? context.tr('operator.pondFallback', {'id': notif.pondId!})
+            : null);
+
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
@@ -234,79 +401,162 @@ class _AlertCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: kBorder),
       ),
-      child: IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(
-            width: 4,
-            decoration: BoxDecoration(
-              color: s.barColor,
-              borderRadius: const BorderRadius.horizontal(left: Radius.circular(12)),
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 Container(
-                  width: 42, height: 42,
-                  decoration: BoxDecoration(color: s.iconBg, borderRadius: BorderRadius.circular(10)),
-                  child: Icon(s.icon, color: s.iconColor, size: 22),
+                  width: 4,
+                  decoration: BoxDecoration(
+                    color: s.barColor,
+                    borderRadius: const BorderRadius.horizontal(
+                      left: Radius.circular(12),
+                    ),
+                  ),
                 ),
-                const SizedBox(width: 12),
                 Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Expanded(
-                        child: Text(s.title,
-                            style: const TextStyle(
-                                fontSize: 14, fontWeight: FontWeight.bold, color: kNavy)),
-                      ),
-                      Text(_formattedTime,
-                          style: const TextStyle(fontSize: 11, color: kTextSecondary)),
-                      if (notif.isCritical)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 4),
-                          child: Container(
-                            width: 8, height: 8,
-                            decoration: const BoxDecoration(color: kError, shape: BoxShape.circle),
-                          ),
-                        ),
-                    ]),
-                    const SizedBox(height: 4),
-                    Text(notif.message,
-                        style: const TextStyle(fontSize: 13, color: kTextSecondary, height: 1.4)),
-                    const SizedBox(height: 8),
-                    Row(children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: kNavy,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(pondName ?? (notif.pondId != null ? 'Estanque #${notif.pondId}' : 'Estanque'),
-                            style: const TextStyle(fontSize: 11, color: Colors.white,
-                                fontWeight: FontWeight.w600)),
-                      ),
-                      if (s.priority != null) ...[
-                        const SizedBox(width: 8),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          width: 42,
+                          height: 42,
                           decoration: BoxDecoration(
-                            color: s.priorityBg,
-                            borderRadius: BorderRadius.circular(4),
+                            color: s.iconBg,
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Text(s.priority!,
-                              style: TextStyle(fontSize: 11, color: s.priorityColor,
-                                  fontWeight: FontWeight.w600)),
+                          child: Icon(s.icon, color: s.iconColor, size: 22),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      s.title,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.bold,
+                                        color: kNavy,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    _formattedTime,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: kTextSecondary,
+                                    ),
+                                  ),
+                                  if (notif.isCritical)
+                                    Padding(
+                                      padding: const EdgeInsets.only(left: 4),
+                                      child: Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: const BoxDecoration(
+                                          color: kError,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                notif.message,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: kTextSecondary,
+                                  height: 1.4,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  if (pondLabel != null)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: kNavy,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        pondLabel,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  if (s.priority != null)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: s.priorityBg,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        s.priority!,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: s.priorityColor,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  if (onTap != null)
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          context.tr('operator.openPond'),
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: kPrimary,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const Icon(
+                                          Icons.chevron_right,
+                                          size: 16,
+                                          color: kPrimary,
+                                        ),
+                                      ],
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ],
-                    ]),
-                  ]),
+                    ),
+                  ),
                 ),
-              ]),
+              ],
             ),
           ),
-        ]),
+        ),
       ),
     );
   }

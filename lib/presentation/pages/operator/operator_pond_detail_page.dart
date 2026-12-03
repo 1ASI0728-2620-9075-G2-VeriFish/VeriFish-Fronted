@@ -1,29 +1,35 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart' hide Threshold;
 import 'package:go_router/go_router.dart';
-import 'package:fl_chart/fl_chart.dart';
 import '../../../config/theme.dart';
-import '../../../infrastructure/pond_service.dart';
-import '../../../infrastructure/equipment_service.dart';
-import '../../../domain/pond.dart';
 import '../../../domain/equipment.dart';
+import '../../../domain/pond.dart';
 import '../../../domain/threshold.dart';
+import '../../../infrastructure/api_error.dart';
+import '../../../infrastructure/equipment_service.dart';
+import '../../../infrastructure/pond_service.dart';
 import '../../../infrastructure/threshold_service.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../widgets/operator_layout.dart';
+import 'operator_state_views.dart';
 
 class OperatorPondDetailPage extends StatefulWidget {
   final int pondId;
   const OperatorPondDetailPage({super.key, required this.pondId});
+
   @override
-  State<OperatorPondDetailPage> createState() => _State();
+  State<OperatorPondDetailPage> createState() => _OperatorPondDetailPageState();
 }
 
-class _State extends State<OperatorPondDetailPage> {
+class _OperatorPondDetailPageState extends State<OperatorPondDetailPage> {
   Pond? _pond;
   List<SensorReading> _status = [];
   List<HistoricalReading> _historical = [];
   List<Equipment> _equipment = [];
   Threshold? _threshold;
   bool _loading = true;
+  bool _offline = false;
+  String? _error;
 
   @override
   void initState() {
@@ -32,49 +38,62 @@ class _State extends State<OperatorPondDetailPage> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _offline = false;
+      _error = null;
+    });
     try {
       final pond = await getPond(widget.pondId);
       final results = await Future.wait([
         getTelemetryStatus(widget.pondId),
         getTelemetryHistorical(widget.pondId, timeFilter: 'DAILY'),
-        getEquipment(),
         getThresholds(pond.species),
       ]);
+      List<Equipment> pondEquipment = [];
+      try {
+        final allEquipment = await getEquipment();
+        pondEquipment =
+            allEquipment.where((e) => e.pondId == widget.pondId).toList();
+      } catch (_) {}
+
       if (mounted) {
         setState(() {
           _pond = pond;
           _status = results[0] as List<SensorReading>;
           _historical = results[1] as List<HistoricalReading>;
-          _equipment = (results[2] as List<Equipment>)
-              .where((e) => e.pondId == widget.pondId)
-              .toList();
-          _threshold = results[3] as Threshold?;
+          _threshold = results[2] as Threshold?;
+          _equipment = pondEquipment;
           _loading = false;
         });
       }
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
+    } catch (e) {
+      if (!mounted) return;
+      final offline = isOfflineError(e);
+      setState(() {
+        _loading = false;
+        _offline = offline;
+        _error = offline
+            ? context.tr('operator.offlineTitle')
+            : apiErrorMessage(
+                e,
+                fallback: context.tr('operator.loadErrorPondDetail'),
+              );
+      });
     }
   }
 
-  SensorReading? _get(String type) {
-    try {
-      return _status.firstWhere((r) => r.sensorType.toUpperCase().contains(type));
-    } catch (_) {
-      return null;
-    }
-  }
+  SensorReading? _get(String key) => findSensorReading(_status, key);
 
-  List<double> _bars(String type) {
+  List<double> _series(String key) {
     var vals = _historical
-        .where((h) => h.sensorType.toUpperCase().contains(type))
+        .where((h) => matchesSensorType(h.sensorType, key))
         .map((h) => h.avgValue)
         .toList();
 
     if (vals.isEmpty) {
       vals = _status
-          .where((r) => r.sensorType.toUpperCase().contains(type))
+          .where((r) => matchesSensorType(r.sensorType, key))
           .map((r) => r.value)
           .toList()
           .reversed
@@ -84,122 +103,221 @@ class _State extends State<OperatorPondDetailPage> {
     return vals;
   }
 
+  String _lastReadingLabel(BuildContext context) {
+    if (_status.isEmpty) return context.tr('common.noData');
+    final parsed = _status
+        .map((r) => (raw: r.timestamp, dt: DateTime.tryParse(r.timestamp)?.toLocal()))
+        .where((e) => e.dt != null)
+        .toList();
+    if (parsed.isEmpty) return context.tr('common.noData');
+    parsed.sort((a, b) => b.dt!.compareTo(a.dt!));
+    final rel = formatRelativeTimestamp(context, parsed.first.raw);
+    return rel.isEmpty
+        ? context.tr('common.noData')
+        : context.tr('operator.lastReading', {'time': rel});
+  }
+
   @override
   Widget build(BuildContext context) {
+    final pond = _pond;
+    final hasReadings = _status.isNotEmpty;
+
     return OperatorLayout(
       currentRoute: '/op/home',
       child: SafeArea(
-        child: Column(children: [
-          Container(
-            color: kSurface,
-            padding: const EdgeInsets.fromLTRB(4, 8, 16, 8),
-            child: Row(children: [
-              IconButton(
-                icon: const Icon(Icons.arrow_back_ios, color: kNavy, size: 20),
-                onPressed: () => context.go('/op/home'),
-              ),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(
-                    _pond?.name ?? 'Estanque',
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kNavy),
+        child: Column(
+          children: [
+            Container(
+              color: kSurface,
+              padding: const EdgeInsets.fromLTRB(4, 8, 16, 10),
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back_ios, color: kNavy, size: 20),
+                    onPressed: () => context.go('/op/home'),
                   ),
-                  Row(children: [
-                    Container(
-                      width: 8, height: 8,
-                      margin: const EdgeInsets.only(right: 5),
-                      decoration: const BoxDecoration(color: kSuccess, shape: BoxShape.circle),
-                    ),
-                    const Text('EN VIVO',
-                        style: TextStyle(
-                            fontSize: 11, fontWeight: FontWeight.w700,
-                            color: kSuccess, letterSpacing: 0.8)),
-                  ]),
-                ]),
-              ),
-            ]),
-          ),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator(color: kPrimary))
-                : RefreshIndicator(
-                    onRefresh: _load,
-                    child: ListView(
-                      padding: const EdgeInsets.all(16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _MetricCard(
-                          label: 'TEMPERATURA',
-                          reading: _get('TEMP'),
-                          unit: '°C',
-                          bars: _bars('TEMP'),
-                          okMin: _threshold?.minTemperature ?? 20,
-                          okMax: _threshold?.maxTemperature ?? 30,
-                          featured: true,
-                        ),
-                        const SizedBox(height: 12),
-
-                        _MetricCard(
-                          label: 'TURBIDEZ',
-                          reading: _get('TURB'),
-                          unit: 'NTU',
-                          bars: _bars('TURB'),
-                          okMin: _threshold?.minTurbidity ?? 0,
-                          okMax: _threshold?.maxTurbidity ?? 5,
-                        ),
-                        const SizedBox(height: 12),
-                        _MetricCard(
-                          label: 'PH',
-                          reading: _get('PH'),
-                          unit: '',
-                          bars: _bars('PH'),
-                          okMin: _threshold?.minPh ?? 6.5,
-                          okMax: _threshold?.maxPh ?? 8.0,
-                        ),
-                        const SizedBox(height: 12),
-                        _MetricCard(
-                          label: 'ICA (CALIDAD DEL AGUA)',
-                          reading: _get('ICA'),
-                          unit: 'pts',
-                          bars: _bars('ICA'),
-                          okMin: _threshold?.ica ?? 40.0,
-                          okMax: 100.0,
-                        ),
-                        const SizedBox(height: 24),
-                        const Text('Sensores en este estanque',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kNavy)),
-                        const SizedBox(height: 12),
-                        if (_equipment.isEmpty)
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: kSurface,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: kBorder),
-                            ),
-                            child: const Text('No hay equipos vinculados',
-                                style: TextStyle(color: kTextSecondary)),
-                          )
-                        else
-                          ..._equipment.map((e) => _EquipRow(eq: e)),
-                        const SizedBox(height: 16),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton.icon(
-                            icon: const Icon(Icons.bar_chart, size: 18),
-                            label: const Text('Ver historial completo'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: kNavy,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                            ),
-                            onPressed: () => context.go('/op/history/${widget.pondId}'),
+                        Text(
+                          pond?.name ??
+                              context.tr(
+                                'operator.pondFallback',
+                                {'id': widget.pondId},
+                              ),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: kNavy,
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        if (pond != null)
+                          Text(
+                            '${pond.species} · ${pond.volume.toStringAsFixed(0)} L',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: kTextSecondary,
+                            ),
+                          ),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              margin: const EdgeInsets.only(right: 5),
+                              decoration: BoxDecoration(
+                                color: hasReadings ? kSuccess : kTextSecondary,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            Text(
+                              hasReadings
+                                  ? '${context.tr('operator.live')} · ${_lastReadingLabel(context)}'
+                                  : context.tr('common.noData'),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: hasReadings ? kSuccess : kTextSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
+                ],
+              ),
+            ),
+            Expanded(child: _buildBody(context)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    if (_loading) return const OperatorLoadingView();
+    if (_offline) return OperatorStateView.offline(context, onRetry: _load);
+    if (_error != null) {
+      return OperatorStateView.error(
+        context,
+        message: _error!,
+        onRetry: _load,
+      );
+    }
+
+    final minTemp = _threshold?.minTemperature ?? 20.0;
+    final maxTemp = _threshold?.maxTemperature ?? 30.0;
+    final minTurb = _threshold?.minTurbidity ?? 0.0;
+    final maxTurb = _threshold?.maxTurbidity ?? 5.0;
+    final minPh = _threshold?.minPh ?? 6.5;
+    final maxPh = _threshold?.maxPh ?? 8.0;
+    final minIca = _threshold?.ica ?? 40.0;
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: [
+          _MetricCard(
+            label: context.tr('common.temperature').toUpperCase(),
+            reading: _get('TEMP'),
+            unit: '°C',
+            decimals: 2,
+            bars: _series('TEMP'),
+            okMin: minTemp,
+            okMax: maxTemp,
+            rangeText: context.tr('operator.rangeLabel', {
+              'min': minTemp.toStringAsFixed(1),
+              'max': '${maxTemp.toStringAsFixed(1)} °C',
+            }),
+            featured: true,
           ),
-        ]),
+          const SizedBox(height: 12),
+          _MetricCard(
+            label: context.tr('common.ph').toUpperCase(),
+            reading: _get('PH'),
+            unit: '',
+            decimals: 2,
+            bars: _series('PH'),
+            okMin: minPh,
+            okMax: maxPh,
+            rangeText: context.tr('operator.rangeLabel', {
+              'min': minPh.toStringAsFixed(1),
+              'max': maxPh.toStringAsFixed(1),
+            }),
+          ),
+          const SizedBox(height: 12),
+          _MetricCard(
+            label: context.tr('common.turbidity').toUpperCase(),
+            reading: _get('TURB'),
+            unit: 'NTU',
+            decimals: 2,
+            bars: _series('TURB'),
+            okMin: minTurb,
+            okMax: maxTurb,
+            rangeText: context.tr('operator.rangeLabel', {
+              'min': minTurb.toStringAsFixed(1),
+              'max': '${maxTurb.toStringAsFixed(1)} NTU',
+            }),
+          ),
+          const SizedBox(height: 12),
+          _MetricCard(
+            label: 'ICA (${context.tr('common.ica').toUpperCase()})',
+            reading: _get('ICA'),
+            unit: 'pts',
+            decimals: 1,
+            bars: _series('ICA'),
+            okMin: minIca,
+            okMax: 100.0,
+            rangeText: context.tr('operator.minLabel', {
+              'min': '${minIca.toStringAsFixed(0)} pts',
+            }),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            context.tr('operator.pondSensors'),
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: kNavy,
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (_equipment.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: kSurface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: kBorder),
+              ),
+              child: Text(
+                context.tr('operator.noLinkedEquipment'),
+                style: const TextStyle(color: kTextSecondary),
+              ),
+            )
+          else
+            ..._equipment.map((e) => _EquipRow(eq: e)),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              icon: const Icon(Icons.bar_chart, size: 18),
+              label: Text(context.tr('operator.viewFullHistory')),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: kNavy,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              onPressed: () => context.go('/op/history/${widget.pondId}'),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
       ),
     );
   }
@@ -209,25 +327,24 @@ class _MetricCard extends StatelessWidget {
   final String label;
   final SensorReading? reading;
   final String unit;
+  final int decimals;
   final List<double> bars;
   final double okMin;
   final double okMax;
+  final String rangeText;
   final bool featured;
 
   const _MetricCard({
     required this.label,
     required this.reading,
     required this.unit,
+    required this.decimals,
     required this.bars,
     required this.okMin,
     required this.okMax,
+    required this.rangeText,
     this.featured = false,
   });
-
-  String get _value {
-    if (reading == null) return '--';
-    return reading!.value.toStringAsFixed(1);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -235,9 +352,22 @@ class _MetricCard extends StatelessWidget {
     final textPrimary = featured ? Colors.white : kNavy;
     final textSub = featured ? const Color(0xFF94A3B8) : kTextSecondary;
 
+    final hasValue = reading != null;
     final val = reading?.value ?? 0;
-    final isOk = reading == null || (val >= okMin && val <= okMax);
-    final statusColor = isOk ? kSuccess : kError;
+    final isOk = hasValue && val >= okMin && val <= okMax;
+
+    final Color statusColor;
+    final String statusText;
+    if (!hasValue) {
+      statusColor = textSub;
+      statusText = context.tr('operator.statusNoData');
+    } else if (isOk) {
+      statusColor = kSuccess;
+      statusText = context.tr('operator.statusStable');
+    } else {
+      statusColor = kError;
+      statusText = context.tr('operator.statusAlert');
+    }
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -246,77 +376,141 @@ class _MetricCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: featured ? null : Border.all(color: kBorder),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Text(label,
-              style: TextStyle(
-                  fontSize: 11, fontWeight: FontWeight.w600,
-                  color: textSub, letterSpacing: 1)),
-          const Spacer(),
-          if (bars.isNotEmpty)
-            Text('${bars.length} lecturas', style: TextStyle(fontSize: 10, color: textSub, fontStyle: FontStyle.italic)),
-          const SizedBox(width: 8),
-          const Spacer(),
-          if (reading != null)
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: textSub,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+              if (bars.isNotEmpty) ...[
+                Text(
+                  context.tr('operator.readingsCount', {'count': bars.length}),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: textSub,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  statusText,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: statusColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                hasValue ? val.toStringAsFixed(decimals) : '--',
+                style: TextStyle(
+                  fontSize: 36,
+                  fontWeight: FontWeight.bold,
+                  color: textPrimary,
+                ),
+              ),
+              if (unit.isNotEmpty) ...[
+                const SizedBox(width: 4),
+                Text(
+                  unit,
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: textSub,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            rangeText,
+            style: TextStyle(fontSize: 12, color: textSub),
+          ),
+          const SizedBox(height: 12),
+          if (bars.isEmpty)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              height: 44,
+              alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: statusColor.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(20),
+                color: featured
+                    ? Colors.white.withValues(alpha: 0.06)
+                    : kBackground,
+                borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
-                isOk ? 'ESTABLE' : 'ALERTA',
-                style: TextStyle(
-                    fontSize: 10, fontWeight: FontWeight.bold,
-                    color: statusColor),
+                context.tr('operator.noHistoryYet'),
+                style: TextStyle(fontSize: 12, color: textSub),
               ),
+            )
+          else
+            _MiniLineChart(
+              values: bars.length > 10 ? bars.sublist(bars.length - 10) : bars,
+              featured: featured,
+              okMax: okMax,
             ),
-        ]),
-        const SizedBox(height: 8),
-        Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          Text(_value, style: TextStyle(fontSize: 38, fontWeight: FontWeight.bold, color: textPrimary)),
-          if (unit.isNotEmpty) ...[
-            const SizedBox(width: 4),
-            Text(unit, style: TextStyle(fontSize: 16, color: textSub, fontWeight: FontWeight.w500)),
-          ],
-        ]),
-        const SizedBox(height: 12),
-        _MiniBarChart(
-          values: bars.length > 10 ? bars.sublist(bars.length - 10) : bars,
-          featured: featured,
-          okMax: okMax,
-        ),
-      ]),
+        ],
+      ),
     );
   }
 }
 
-class _MiniBarChart extends StatelessWidget {
+class _MiniLineChart extends StatelessWidget {
   final List<double> values;
   final bool featured;
   final double okMax;
-  const _MiniBarChart({required this.values, this.featured = false, required this.okMax});
+
+  const _MiniLineChart({
+    required this.values,
+    this.featured = false,
+    required this.okMax,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final chartValues = values.isEmpty ? [0.0, 0.0, 0.0, 0.0, 0.0] : values;
-
     final lineColor = featured ? const Color(0xFF22D3EE) : kPrimary;
     final gradientTop = featured
-        ? const Color(0xFF22D3EE).withOpacity(0.4)
-        : kPrimary.withOpacity(0.3);
+        ? const Color(0xFF22D3EE).withValues(alpha: 0.4)
+        : kPrimary.withValues(alpha: 0.3);
     final gradientBottom = featured
-        ? const Color(0xFF22D3EE).withOpacity(0.0)
-        : kPrimary.withOpacity(0.0);
+        ? const Color(0xFF22D3EE).withValues(alpha: 0.0)
+        : kPrimary.withValues(alpha: 0.0);
 
-    final spots = chartValues.asMap().entries
+    final spots = values
+        .asMap()
+        .entries
         .map((e) => FlSpot(e.key.toDouble(), e.value))
         .toList();
 
-    final minY = chartValues.reduce((a, b) => a < b ? a : b);
-    final maxYData = chartValues.reduce((a, b) => a > b ? a : b);
+    final minY = values.reduce((a, b) => a < b ? a : b);
+    final maxYData = values.reduce((a, b) => a > b ? a : b);
     final maxY = maxYData > okMax ? maxYData : okMax;
-    final padding = (maxY - minY).abs() * 0.2;
+    final span = (maxY - minY).abs();
+    final padding = span < 0.5 ? 1.0 : span * 0.2;
 
     return SizedBox(
       height: 52,
@@ -332,7 +526,7 @@ class _MiniBarChart extends StatelessWidget {
             horizontalLines: [
               HorizontalLine(
                 y: okMax,
-                color: kError.withOpacity(0.8),
+                color: kError.withValues(alpha: 0.8),
                 strokeWidth: 1.5,
                 dashArray: [4, 4],
               ),
@@ -341,11 +535,11 @@ class _MiniBarChart extends StatelessWidget {
           lineBarsData: [
             LineChartBarData(
               spots: spots,
-              isCurved: true,
+              isCurved: spots.length > 2,
               curveSmoothness: 0.35,
               color: lineColor,
               barWidth: 2,
-              dotData: const FlDotData(show: false),
+              dotData: FlDotData(show: spots.length == 1),
               belowBarData: BarAreaData(
                 show: true,
                 gradient: LinearGradient(
@@ -376,36 +570,60 @@ class _EquipRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: kBorder),
       ),
-      child: Row(children: [
-        Container(
-          width: 42, height: 42,
-          decoration: BoxDecoration(color: kNavy, borderRadius: BorderRadius.circular(8)),
-          child: Icon(
-            eq.isSensor ? Icons.sensors : Icons.wifi_tethering,
-            color: Colors.white, size: 20,
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: kNavy,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              eq.isSensor ? Icons.sensors : Icons.settings_remote_outlined,
+              color: Colors.white,
+              size: 20,
+            ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(eq.name,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: kNavy)),
-          Text(eq.type,
-              style: const TextStyle(fontSize: 12, color: kTextSecondary)),
-        ])),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: kPrimary.withOpacity(0.15),
-            borderRadius: BorderRadius.circular(20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  eq.name,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: kNavy,
+                  ),
+                ),
+                Text(
+                  '${eq.type} · ${eq.physicalCode}',
+                  style: const TextStyle(fontSize: 12, color: kTextSecondary),
+                ),
+              ],
+            ),
           ),
-          child: Text(
-            'ACTIVO',
-            style: TextStyle(
-                fontSize: 11, fontWeight: FontWeight.w700,
-                color: kPrimaryDark),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: kPrimary.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              eq.isLinked
+                  ? context.tr('operator.linked')
+                  : eq.status,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: kPrimaryDark,
+              ),
+            ),
           ),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 }
