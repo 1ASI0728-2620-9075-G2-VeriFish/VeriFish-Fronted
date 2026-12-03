@@ -234,12 +234,15 @@ class _OperatorEquipmentPageState extends State<OperatorEquipmentPage> {
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
               child: Row(
                 children: [
-                  Text(
-                    context.tr('operator.equipmentTitle'),
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: kNavy,
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      context.tr('operator.equipmentTitle'),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: kNavy,
+                      ),
                     ),
                   ),
                   const Spacer(),
@@ -623,6 +626,7 @@ class _ActuatorCard extends StatelessWidget {
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: kPrimary,
+                minimumSize: const Size(double.infinity, 48),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),

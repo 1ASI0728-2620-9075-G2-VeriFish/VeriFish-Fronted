@@ -193,6 +193,7 @@ class _OperatorLayoutState extends State<OperatorLayout> {
                   child: Semantics(
                     button: true,
                     selected: selected,
+                    excludeSemantics: true,
                     label: tab.label,
                     child: GestureDetector(
                       onTap: () => _navigateToRoute(tab.route),
