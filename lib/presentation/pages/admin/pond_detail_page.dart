@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart' hide Threshold;
 import '../../../config/theme.dart';
 import '../../../domain/pond.dart';
@@ -24,11 +26,32 @@ class _PondDetailPageState extends State<PondDetailPage> {
   List<Equipment> _pondEquipment = [];
   Threshold? _threshold;
   bool _loading = true;
+  Timer? _liveTimer;
+
+  /// Readings arrive every few seconds from the Edge: refresh them without a spinner.
+  static const _liveInterval = Duration(seconds: 5);
 
   @override
   void initState() {
     super.initState();
     _load();
+    _liveTimer = Timer.periodic(_liveInterval, (_) => _refreshReadings());
+  }
+
+  @override
+  void dispose() {
+    _liveTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refreshReadings() async {
+    if (_loading) return;
+    try {
+      final latest = await getTelemetryStatus(widget.pondId);
+      if (mounted) setState(() => _telemetry = latest);
+    } catch (_) {
+      // A failed refresh keeps the last values on screen; the next tick retries.
+    }
   }
 
   Future<void> _load() async {
