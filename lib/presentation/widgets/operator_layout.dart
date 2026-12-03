@@ -66,8 +66,18 @@ class _OperatorLayoutState extends State<OperatorLayout> {
     final bgColor = event.isCritical
         ? kError
         : event.isPreventive
-            ? kWarning
+            ? const Color(0xFFB45309)
             : kNavy;
+    final alertIcon = event.isPreventive
+        ? Icons.schedule_rounded
+        : event.isCritical
+            ? Icons.error_rounded
+            : Icons.notifications_active_outlined;
+    final categoryLabel = event.isPreventive
+        ? context.tr('operator.preventiveBadge')
+        : event.isCritical
+            ? context.tr('operator.criticalBadge')
+            : null;
 
     messenger
       ..hideCurrentSnackBar()
@@ -79,26 +89,48 @@ class _OperatorLayoutState extends State<OperatorLayout> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
+          content: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                event.title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+              Icon(alertIcon, color: Colors.white, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (categoryLabel != null)
+                      Text(
+                        categoryLabel.toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white70,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                    Text(
+                      event.title,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    if (event.body.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        event.body,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              if (event.body.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(
-                  event.body,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: Colors.white),
-                ),
-              ],
             ],
           ),
           action: SnackBarAction(

@@ -311,15 +311,12 @@ class _AlertCard extends StatelessWidget {
     this.onTap,
   });
 
-  IconData get _icon {
-    if (notif.isPreventive) return Icons.schedule_outlined;
-    return switch (notif.triggerSensorType) {
-      'TEMPERATURE' => Icons.thermostat_outlined,
-      'TURBIDITY' => Icons.water_drop_outlined,
-      'PH' => Icons.science_outlined,
-      _ => Icons.warning_rounded,
-    };
-  }
+  IconData get _sensorIcon => switch (notif.triggerSensorType) {
+    'TEMPERATURE' => Icons.thermostat_outlined,
+    'TURBIDITY' => Icons.water_drop_outlined,
+    'PH' => Icons.science_outlined,
+    _ => Icons.warning_amber_rounded,
+  };
 
   _AlertStyle _style(BuildContext context) {
     if (notif.isPreventive) {
@@ -327,11 +324,13 @@ class _AlertCard extends StatelessWidget {
         barColor: kWarning,
         bgColor: const Color(0xFFFFFBEB),
         iconBg: const Color(0xFFFEF3C7),
-        icon: _icon,
+        icon: Icons.schedule_rounded,
         iconColor: kWarning,
         title: context.tr('operator.preventiveAlert'),
-        priority: context.tr('operator.preventiveAlert'),
-        priorityColor: kWarning,
+        subtitleHint: context.tr('operator.preventiveHint'),
+        priority: context.tr('operator.preventiveBadge'),
+        priorityIcon: Icons.schedule_outlined,
+        priorityColor: const Color(0xFFB45309),
         priorityBg: const Color(0xFFFEF3C7),
       );
     }
@@ -340,10 +339,12 @@ class _AlertCard extends StatelessWidget {
         barColor: kError,
         bgColor: const Color(0xFFFEF2F2),
         iconBg: const Color(0xFFFEE2E2),
-        icon: _icon,
+        icon: Icons.error_rounded,
         iconColor: kError,
         title: notif.title,
-        priority: context.tr('operator.priorityHigh'),
+        subtitleHint: context.tr('operator.criticalHint'),
+        priority: context.tr('operator.criticalBadge'),
+        priorityIcon: Icons.error_outline_rounded,
         priorityColor: kError,
         priorityBg: const Color(0xFFFEE2E2),
       );
@@ -353,11 +354,13 @@ class _AlertCard extends StatelessWidget {
         barColor: kWarning,
         bgColor: const Color(0xFFFFFBEB),
         iconBg: const Color(0xFFFEF3C7),
-        icon: _icon,
+        icon: _sensorIcon,
         iconColor: kWarning,
         title: notif.title,
+        subtitleHint: null,
         priority: context.tr('operator.priorityWarning'),
-        priorityColor: kWarning,
+        priorityIcon: Icons.warning_amber_rounded,
+        priorityColor: const Color(0xFFB45309),
         priorityBg: const Color(0xFFFEF3C7),
       );
     }
@@ -369,7 +372,9 @@ class _AlertCard extends StatelessWidget {
       icon: Icons.check_circle_outline,
       iconColor: kTextSecondary,
       title: notif.title,
+      subtitleHint: null,
       priority: null,
+      priorityIcon: null,
       priorityColor: null,
       priorityBg: null,
     );
@@ -481,6 +486,17 @@ class _AlertCard extends StatelessWidget {
                                   height: 1.4,
                                 ),
                               ),
+                              if (s.subtitleHint != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  s.subtitleHint!,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                    color: s.priorityColor ?? kTextSecondary,
+                                  ),
+                                ),
+                              ],
                               const SizedBox(height: 8),
                               Wrap(
                                 spacing: 8,
@@ -516,13 +532,26 @@ class _AlertCard extends StatelessWidget {
                                         color: s.priorityBg,
                                         borderRadius: BorderRadius.circular(4),
                                       ),
-                                      child: Text(
-                                        s.priority!,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: s.priorityColor,
-                                          fontWeight: FontWeight.w600,
-                                        ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (s.priorityIcon != null) ...[
+                                            Icon(
+                                              s.priorityIcon,
+                                              size: 13,
+                                              color: s.priorityColor,
+                                            ),
+                                            const SizedBox(width: 4),
+                                          ],
+                                          Text(
+                                            s.priority!,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: s.priorityColor,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   if (onTap != null)
@@ -569,7 +598,9 @@ class _AlertStyle {
   final IconData icon;
   final Color iconColor;
   final String title;
+  final String? subtitleHint;
   final String? priority;
+  final IconData? priorityIcon;
   final Color? priorityColor;
   final Color? priorityBg;
 
@@ -580,7 +611,9 @@ class _AlertStyle {
     required this.icon,
     required this.iconColor,
     required this.title,
+    required this.subtitleHint,
     required this.priority,
+    required this.priorityIcon,
     required this.priorityColor,
     required this.priorityBg,
   });
