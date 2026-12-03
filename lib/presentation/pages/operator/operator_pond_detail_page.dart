@@ -3,14 +3,19 @@ import 'package:flutter/material.dart' hide Threshold;
 import 'package:go_router/go_router.dart';
 import '../../../config/theme.dart';
 import '../../../domain/equipment.dart';
+import '../../../domain/forecast.dart';
+import '../../../domain/maintenance.dart';
 import '../../../domain/pond.dart';
 import '../../../domain/threshold.dart';
 import '../../../infrastructure/api_error.dart';
 import '../../../infrastructure/equipment_service.dart';
+import '../../../infrastructure/forecast_service.dart';
+import '../../../infrastructure/maintenance_service.dart';
 import '../../../infrastructure/pond_service.dart';
 import '../../../infrastructure/threshold_service.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../widgets/operator_layout.dart';
+import 'operator_pond_care_section.dart';
 import 'operator_state_views.dart';
 
 class OperatorPondDetailPage extends StatefulWidget {
@@ -27,6 +32,8 @@ class _OperatorPondDetailPageState extends State<OperatorPondDetailPage> {
   List<HistoricalReading> _historical = [];
   List<Equipment> _equipment = [];
   Threshold? _threshold;
+  PhForecast _forecast = PhForecast.noData;
+  List<MaintenanceRecord> _maintenance = [];
   bool _loading = true;
   bool _offline = false;
   String? _error;
@@ -50,6 +57,16 @@ class _OperatorPondDetailPageState extends State<OperatorPondDetailPage> {
         getTelemetryHistorical(widget.pondId, timeFilter: 'DAILY'),
         getThresholds(pond.species),
       ]);
+      PhForecast forecast = PhForecast.noData;
+      try {
+        forecast = await getPhForecast(widget.pondId);
+      } catch (_) {}
+
+      List<MaintenanceRecord> maintenance = [];
+      try {
+        maintenance = await getMaintenance(widget.pondId);
+      } catch (_) {}
+
       List<Equipment> pondEquipment = [];
       try {
         final allEquipment = await getEquipment();
@@ -63,6 +80,8 @@ class _OperatorPondDetailPageState extends State<OperatorPondDetailPage> {
           _status = results[0] as List<SensorReading>;
           _historical = results[1] as List<HistoricalReading>;
           _threshold = results[2] as Threshold?;
+          _forecast = forecast;
+          _maintenance = maintenance;
           _equipment = pondEquipment;
           _loading = false;
         });
@@ -81,6 +100,21 @@ class _OperatorPondDetailPageState extends State<OperatorPondDetailPage> {
               );
       });
     }
+  }
+
+  Future<void> _reloadCareData() async {
+    try {
+      final results = await Future.wait([
+        getPhForecast(widget.pondId),
+        getMaintenance(widget.pondId),
+      ]);
+      if (mounted) {
+        setState(() {
+          _forecast = results[0] as PhForecast;
+          _maintenance = results[1] as List<MaintenanceRecord>;
+        });
+      }
+    } catch (_) {}
   }
 
   SensorReading? _get(String key) => findSensorReading(_status, key);
@@ -276,6 +310,13 @@ class _OperatorPondDetailPageState extends State<OperatorPondDetailPage> {
             rangeText: context.tr('operator.minLabel', {
               'min': '${minIca.toStringAsFixed(0)} pts',
             }),
+          ),
+          const SizedBox(height: 16),
+          OperatorPondCareSection(
+            pondId: widget.pondId,
+            forecast: _forecast,
+            maintenanceHistory: _maintenance,
+            onMaintenanceRecorded: _reloadCareData,
           ),
           const SizedBox(height: 24),
           Text(
