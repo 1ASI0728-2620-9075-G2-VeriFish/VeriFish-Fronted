@@ -1,0 +1,6 @@
+# Copy this file to android/key.properties (ignored by Git) and fill in your local keystore details.
+# Keep the .jks file outside the repository.
+storePassword=YOUR_STORE_PASSWORD
+keyPassword=YOUR_KEY_PASSWORD
+keyAlias=yakucontrol
+storeFile=C:/path/to/yakucontrol-release.jks
